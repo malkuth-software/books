@@ -77,8 +77,11 @@ jobs:
       - name: Prepare compact resources and fetch the library's parts
         if: steps.runtime-cache.outputs.cache-hit != 'true'
         run: /usr/bin/python3 tools/prepare_portable_assets.py --output build/runtime-assets --ffmpeg ffmpeg
-      - name: Check first-party C++ style
-        run: python3 scripts/check-style.py
+      # The devkit harness's strict profile: retained mode, house style and lifetime
+      # rules, over scripts/check-style.py's paths.
+      - uses: ./.github/actions/harness-checkout
+      - name: Run the devkit harness's strict checks
+        run: python3 -B template_harness/harness/run_checks.py --profile strict src tests tools shared
       - name: Verify and archive resources
         run: |
           /usr/bin/python3 tools/verify_portable_assets.py --runtime build/runtime-assets
@@ -116,21 +119,9 @@ jobs:
         shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@v4
-      # The harness at the commit harness.lock pins, at template_harness/.
-      - name: Read the harness pin
-        id: harness
+      # The devkit harness at the commit harness.lock pins, at template_harness/.
+      - uses: ./.github/actions/harness-checkout
         if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          echo "repository=$(sed -n 's/^repository = "\(.*\)"$/\1/p' harness.lock)" >> "$GITHUB_OUTPUT"
-          echo "commit=$(sed -n 's/^commit = "\(.*\)"$/\1/p' harness.lock)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        if: runner.os == 'Windows'
-        with:
-          repository: ${{ steps.harness.outputs.repository }}
-          ref: ${{ steps.harness.outputs.commit }}
-          path: template_harness
-          persist-credentials: false
       - uses: actions/setup-python@v5
         if: runner.os == 'Windows'
         with:
@@ -143,9 +134,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HARNESS_WORKSPACE: ${{ github.workspace }}
-          HARNESS_PROJECT: ${{ github.workspace }}/template_harness/projects/books.toml
+          HARNESS_PROJECT: ${{ github.workspace }}/harness.toml
         run: |
-          test "$(git -C template_harness rev-parse HEAD)" = "${{ steps.harness.outputs.commit }}"
           python template_harness/harness/windows_toolchain.py restore
       - name: Install macOS tools
         if: runner.os == 'macOS'
@@ -157,7 +147,7 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAMES_BUILD_APPLICATION=OFF
       - name: Build
         run: cmake --build build --parallel 4
-  # The release gate (projects/books.toml's native_job): builds and packages every
+  # The release gate (harness.toml's native_job): builds and packages every
   # host (compile-only release CI, 2026-11-17: no tests or smoke runs).
   native:
     needs: prepare
@@ -165,7 +155,7 @@ jobs:
       GAMES_RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
       # The harness tools read Pocket Library's names from its project file.
       HARNESS_WORKSPACE: ${{ github.workspace }}
-      HARNESS_PROJECT: ${{ github.workspace }}/template_harness/projects/books.toml
+      HARNESS_PROJECT: ${{ github.workspace }}/harness.toml
     strategy:
       fail-fast: false
       matrix:
@@ -189,25 +179,9 @@ jobs:
         shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@v4
-      # The harness at the commit harness.lock pins, at template_harness/ inside
-      # this checkout (the product is its own workspace root).
-      - name: Read the harness pin
-        id: harness
-        shell: bash
-        run: |
-          echo "repository=$(sed -n 's/^repository = "\(.*\)"$/\1/p' harness.lock)" >> "$GITHUB_OUTPUT"
-          echo "commit=$(sed -n 's/^commit = "\(.*\)"$/\1/p' harness.lock)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ steps.harness.outputs.repository }}
-          ref: ${{ steps.harness.outputs.commit }}
-          path: template_harness
-          persist-credentials: false
-      - name: Verify the harness checkout
-        shell: bash
-        env:
-          PINNED: ${{ steps.harness.outputs.commit }}
-        run: test "$(git -C template_harness rev-parse HEAD)" = "$PINNED"
+      # The devkit harness at the commit harness.lock pins, at template_harness/
+      # inside this checkout (the product is its own workspace root).
+      - uses: ./.github/actions/harness-checkout
       # GUI.Forms lives in its own repository. It sits at gui_forms/ and the
       # application builds three levels down (.build/native/app), the same depth
       # as its own CI's tree, so the compiler cache it publishes can match our

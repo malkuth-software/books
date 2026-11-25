@@ -15,6 +15,8 @@ books/pocketlibrary/assets/books/*.plb
 # GUI.Forms source, CI state and the bootstrap's notes and projects clones
 # sit inside this checkout.
 /template_harness/
+# The devkit checkout the harness is moved out of (.github/actions/harness-checkout).
+/.devkit/
 /gui_forms/
 /.ci/
 /notes/
