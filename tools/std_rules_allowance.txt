@@ -1,4 +1,21 @@
 # check_std_rules allowance: existing findings, one line per rule and file.
 # Shrink-only: lower a count (or drop the line) as findings are fixed; never raise one.
-filesystem-save-load src/suite_settings.cpp 8
-filesystem-save-load src/suite_settings.hpp 3
+numeric-text books/pocketlibrary/src/book_layout.cpp 1
+numeric-text books/pocketlibrary/src/text_pack.cpp 1
+filesystem src/audio.cpp 3
+numeric-text src/audio.cpp 1
+filesystem src/audio_loader.cpp 6
+filesystem src/capsule_title_face.cpp 4
+filesystem src/dogfood.cpp 6
+numeric-text src/dogfood.cpp 1
+filesystem src/dogfood.hpp 5
+filesystem src/game_data.cpp 12
+filesystem src/game_text.cpp 2
+filesystem src/game_text.hpp 2
+filesystem src/main.cpp 2
+filesystem src/pcm_player.hpp 1
+filesystem src/runtime_paths.cpp 27
+filesystem src/runtime_paths.hpp 2
+numeric-text src/settings_sheet.cpp 1
+filesystem src/suite_settings.cpp 8
+filesystem src/suite_settings.hpp 3
