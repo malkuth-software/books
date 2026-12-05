@@ -187,11 +187,19 @@ void PocketLibraryView::arrange(gf::Rect bounds) {
     frame_.resize(device_width_, device_height_);
     lay_out_bookcase();
     place_search();
+    // A reconfigure replaces the buffers and starts the generations again, so the
+    // surface is reconfigured only when its device size changes: an arrangement at the
+    // same size (a child shown or hidden) keeps the surface and its frames.
     if (surface_) {
-        gf::LiveSurfaceDescription description;
-        description.width = static_cast<std::uint32_t>(device_width_);
-        description.height = static_cast<std::uint32_t>(device_height_);
-        static_cast<void>((*surface_).reconfigure(description));
+        const gf::LiveSurfaceDescription held = (*surface_).snapshot().description;
+        const std::uint32_t width = static_cast<std::uint32_t>(device_width_);
+        const std::uint32_t height = static_cast<std::uint32_t>(device_height_);
+        if (held.width != width || held.height != height) {
+            gf::LiveSurfaceDescription description;
+            description.width = width;
+            description.height = height;
+            static_cast<void>((*surface_).reconfigure(description));
+        }
     }
     request_frame();
 }
