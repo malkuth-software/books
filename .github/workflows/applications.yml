@@ -383,7 +383,10 @@ jobs:
           echo "GUI_FORMS_SDK=$RUNNER_TEMP/gui-forms-sdk" >> "$GITHUB_ENV"
       - name: Package Windows application and installer
         if: runner.os == 'Windows'
-        run: python tools/package_windows.py --build .build/native/app --toolkit "$GUI_FORMS_SDK" --source-revision "$GITHUB_SHA" --runtime-dir /clang64/bin --installer
+        # tools/test_package_windows.py tests the package's target naming first.
+        run: |
+          python -B tools/test_package_windows.py
+          python tools/package_windows.py --build .build/native/app --toolkit "$GUI_FORMS_SDK" --source-revision "$GITHUB_SHA" --runtime-dir /clang64/bin --installer
       - name: Package macOS application and installer
         if: runner.os == 'macOS'
         run: python3 tools/package_macos.py --build .build/native/app --toolkit "$GUI_FORMS_SDK" --source-revision "$GITHUB_SHA" --runtime "$GUI_FORMS_LLVM_RUNTIME"
