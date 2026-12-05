@@ -69,7 +69,7 @@ int main() {
             require(theme == (*(*created.application).resources()).theme_ptr(), "the window shows the application's theme");
             const gf::CompiledThemeRules& rules = (*theme).engine().rules();
             require(rules.rule_count() > rules.built_in_rule_count(), "the package's rules are there");
-            require(!window.theme_fallback().has_value(), "no fallback in the light scheme");
+            require(window.theme_fallback().absent(), "no fallback in the light scheme");
         }
         {
             const std::shared_ptr<games::Collection> shell =
