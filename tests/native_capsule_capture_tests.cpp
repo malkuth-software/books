@@ -180,8 +180,8 @@ struct Pixel {
 };
 
 Pixel pixel_at(const gf::WindowCapture& capture, double x, double y) {
-    const auto px = static_cast<std::uint32_t>(std::clamp(x * capture.scale, 0.0, capture.pixel_width - 1.0));
-    const auto py = static_cast<std::uint32_t>(std::clamp(y * capture.scale, 0.0, capture.pixel_height - 1.0));
+    const std::uint32_t px = static_cast<std::uint32_t>(std::clamp(x * capture.scale, 0.0, capture.pixel_width - 1.0));
+    const std::uint32_t py = static_cast<std::uint32_t>(std::clamp(y * capture.scale, 0.0, capture.pixel_height - 1.0));
     const std::size_t at = (static_cast<std::size_t>(py) * capture.pixel_width + px) * 4U;
     return {std::to_integer<int>(capture.bgra[at]), std::to_integer<int>(capture.bgra[at + 1]),
             std::to_integer<int>(capture.bgra[at + 2]), std::to_integer<int>(capture.bgra[at + 3])};
@@ -216,11 +216,36 @@ Difference compare(const gf::WindowCapture& capture, gf::Rect left) {
     return out;
 }
 
+struct Shot {
+    const char* name;
+    gf::WindowCapture capture;
+};
+
+// Captures the board at `scale` (the polygon scale set to match) into `shots`.
+void take_shot(gf::OffscreenAttachment& attached, std::vector<Shot>& shots, const char* name, double scale) {
+    set_polygon_scale(scale);
+    gf::OffscreenCaptureOptions options{};
+    options.scale = scale;
+    std::optional<gf::WindowCapture> capture = attached.capture_window(options);
+    require(capture.has_value() && !(*capture).bgra.empty(), "the board is captured");
+    shots.push_back({name, std::move(*capture)});
+}
+
+// Sends one pointer event at `at` and lays the window out after it.
+void send_pointer(gf::Window& window, gf::PointerAction action, gf::Point at) {
+    gf::PointerEvent event{};
+    event.action = action;
+    event.button = action == gf::PointerAction::move ? gf::PointerButton::none : gf::PointerButton::primary;
+    event.position = at;
+    static_cast<void>(window.dispatch_pointer(event));
+    window.perform_layout();
+}
+
 // The difference image: the capture with each right-column pixel replaced by four times
 // its difference from its twin on the left.
 gf::WindowCapture difference_image(const gf::WindowCapture& capture) {
     gf::WindowCapture out = capture;
-    const auto offset = static_cast<std::uint32_t>(std::lround(column * capture.scale));
+    const std::uint32_t offset = static_cast<std::uint32_t>(std::lround(column * capture.scale));
     for (std::uint32_t y = 0; y < capture.pixel_height; ++y)
         for (std::uint32_t x = offset; x < capture.pixel_width; ++x) {
             const std::size_t at = (static_cast<std::size_t>(y) * capture.pixel_width + x) * 4U;
@@ -290,39 +315,19 @@ int main(int argc, char** argv) {
     window.perform_layout();
     gf::OffscreenAttachment attached(*raster, window);
 
-    struct Shot {
-        const char* name;
-        gf::WindowCapture capture;
-    };
     std::vector<Shot> shots;
-    const auto take = [&](const char* name, double scale) {
-        set_polygon_scale(scale);
-        gf::OffscreenCaptureOptions options{};
-        options.scale = scale;
-        std::optional<gf::WindowCapture> capture = attached.capture_window(options);
-        require(capture.has_value() && !(*capture).bgra.empty(), "the board is captured");
-        shots.push_back({name, std::move(*capture)});
-    };
-    const auto pointer = [&](gf::PointerAction action, gf::Point at) {
-        gf::PointerEvent event{};
-        event.action = action;
-        event.button = action == gf::PointerAction::move ? gf::PointerButton::none : gf::PointerButton::primary;
-        event.position = at;
-        static_cast<void>(window.dispatch_pointer(event));
-        window.perform_layout();
-    };
-    take("rest-1x", 1);
-    take("rest-2x", 2);
+    take_shot(attached, shots, "rest-1x", 1);
+    take_shot(attached, shots, "rest-2x", 2);
     // Hover the native lit settings switch; its twin is hovered just after, so each board
     // shows one hovered face.
     const Pair& lit = (*board).pairs.back();
     const gf::Point lit_centre{lit.left.x + column + lit.left.width * .5, lit.left.y + lit.left.height * .5};
-    pointer(gf::PointerAction::move, lit_centre);
-    take("hover-native-1x", 1);
-    take("hover-native-2x", 2);
-    pointer(gf::PointerAction::move, {lit.left.x + lit.left.width * .5, lit.left.y + lit.left.height * .5});
-    take("hover-legacy-1x", 1);
-    take("hover-legacy-2x", 2);
+    send_pointer(window, gf::PointerAction::move, lit_centre);
+    take_shot(attached, shots, "hover-native-1x", 1);
+    take_shot(attached, shots, "hover-native-2x", 2);
+    send_pointer(window, gf::PointerAction::move, {lit.left.x + lit.left.width * .5, lit.left.y + lit.left.height * .5});
+    take_shot(attached, shots, "hover-legacy-1x", 1);
+    take_shot(attached, shots, "hover-legacy-2x", 2);
 
     // Every native glyph draws ink where the old one did: somewhere in the middle of its
     // face, a pixel differs from the face's own colour at its edge.
