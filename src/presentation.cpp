@@ -125,7 +125,7 @@ void GameButton::on_paint(gf::Painter& p, gf::Rect) {
     // inside the part, that is r grown by half a point.
     paint_skin_part(p, *this, gf::PartRole::face, outset(r, .5), states, 5.5);
     const ButtonContentInk ink{gf::ControlVisualRole::button, states, stxlib::Optional<gf::Color>::none()};
-    const auto declared = parts();
+    const Parts declared = parts();
     paint_button_content(p, declared.icon, declared.label, text.read(), ink, selected.read());
     // The focus ring was a 1-point stroke centred on {4, 4, w - 8, h - 9}, radius 3.
     if (focus_cue_visible())
