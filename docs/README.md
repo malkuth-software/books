@@ -2,7 +2,7 @@
 
 | Document | What it is |
 |---|---|
-| [BUILDING.md](BUILDING.md) | How the application is built, tested, packaged and released on each platform; the GUI.Forms pin and its LLVM 22 contract; the library's parts in the build. |
+| [BUILDING.md](BUILDING.md) | How the application is built, tested, packaged and released on each platform; the GUI.Forms pin and its LLVM 23 contract; the library's parts in the build. |
 | [HOUSE_STYLE.md](HOUSE_STYLE.md) | How new C++ is written here (as in PlaySuite); `scripts/check-style.py` checks it. |
 | [PERFORMANCE.md](PERFORMANCE.md) | The rule that a settled view does no work, and how to measure idle and animating cost. |
 | [PORTABLE_TEXT_REQUIREMENTS.md](PORTABLE_TEXT_REQUIREMENTS.md) | The contract the shell's text masks hold the toolkit's text service to. |

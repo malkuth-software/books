@@ -10,7 +10,7 @@ from package_common import ROOT, copy_resources, project_version, write_manifest
 
 # A shipped program is one module with no native library dependency beyond the system's own
 # (owner, 2026-11-15): libc++, libc++abi and LLVM's libunwind are linked statically
-# (gui_forms/cmake/llvm22.cmake, GUI.Forms claude/cp33-libcxx-static 39d2ea6b0), and GUI.Forms
+# (gui_forms/cmake/llvm.cmake, GUI.Forms claude/cp33-libcxx-static 39d2ea6b0), and GUI.Forms
 # is linked into the executable (GUI.Forms claude/one-module). The package refuses a binary
 # that names any of these, or any library ldd resolves outside the system's library folders.
 REFUSED_LIBRARY = re.compile(r"(?<![\w+.-])(lib(?:c\+\+abi|c\+\+|unwind)\.so\.\d+|libgui_forms_\S*?\.so(?:\.\d+)*)(?![\w+.-])")

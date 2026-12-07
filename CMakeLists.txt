@@ -28,8 +28,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
-# GUI.Forms on Linux builds against LLVM's libc++ 22 and libc++abi (cp33; owner, 2026-11-15),
-# and an application that links it must use the same C++ library: gui_forms/cmake/llvm22.cmake
+# GUI.Forms on Linux builds against LLVM's libc++ 23 and libc++abi (cp33; owner, 2026-11-15),
+# and an application that links it must use the same C++ library: gui_forms/cmake/llvm.cmake
 # passes -stdlib=libc++. A tree that would compile against libstdc++ is refused here, as
 # GUI.Forms' own configure refuses it, rather than at the first link or library difference.
 # A shipped program also has no native library dependency (owner, 2026-11-15): the toolchain
@@ -40,8 +40,8 @@ if(GAMES_BUILD_APPLICATION AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
   include(CheckCXXSourceCompiles)
   check_cxx_source_compiles([=[
 #include <version>
-#if !defined(_LIBCPP_VERSION) || _LIBCPP_VERSION < 220000 || _LIBCPP_VERSION >= 230000
-#error "not libc++ 22"
+#if !defined(_LIBCPP_VERSION) || _LIBCPP_VERSION < 230000 || _LIBCPP_VERSION >= 240000
+#error "not libc++ 23"
 #endif
 int main() { return 0; }
 ]=] GAMES_LINUX_LIBCXX_22)
@@ -49,15 +49,15 @@ int main() { return 0; }
   # (the harness's runtime, GUI_FORMS_LLVM_RUNTIME) as GUI_FORMS_STATIC_CXX_RUNTIME.
   if(NOT GUI_FORMS_STATIC_CXX_RUNTIME)
     message(FATAL_ERROR "Pocket Library on Linux links libc++, libc++abi and libunwind statically: configure "
-                        "with gui_forms/cmake/llvm22.cmake and GUI_FORMS_LLVM_RUNTIME naming the "
+                        "with gui_forms/cmake/llvm.cmake and GUI_FORMS_LLVM_RUNTIME naming the "
                         "harness's static Linux runtime (template_harness/harness/build_linux_runtimes.py)")
   endif()
   if(NOT GAMES_LINUX_LIBCXX_22)
     # Not cached as a failure: the next configure checks again.
     unset(GAMES_LINUX_LIBCXX_22 CACHE)
-    message(FATAL_ERROR "Pocket Library on Linux builds against libc++ 22 and libc++abi, as GUI.Forms does: "
-                        "configure with gui_forms/cmake/llvm22.cmake and install libc++-22-dev and "
-                        "libc++abi-22-dev")
+    message(FATAL_ERROR "Pocket Library on Linux builds against libc++ 23 and libc++abi, as GUI.Forms does: "
+                        "configure with gui_forms/cmake/llvm.cmake and install libc++-23-dev and "
+                        "libc++abi-23-dev")
   endif()
 endif()
 if(GAMES_BUILD_APPLICATION AND GUIForms_DIR)
