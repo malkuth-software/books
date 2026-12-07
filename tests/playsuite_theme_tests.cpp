@@ -84,7 +84,9 @@ int main() {
                 if ((*child).stable_id().value() == "collection.capsule")
                     capsule = std::dynamic_pointer_cast<games::CommandCapsule>(child);
             require(capsule != nullptr, "the shell has its capsule");
-            require((*capsule).type_name() == "command-capsule", "the capsule is the composite");
+            // A composite's type name is its registered name: the written (kebab case) name in
+            // snake case (GUI.Forms, composite_type_name; schema.md, owner decision 8).
+            require((*capsule).type_name() == "command_capsule", "the capsule is the composite");
             const std::shared_ptr<gf::Label> title = std::dynamic_pointer_cast<gf::Label>((*capsule).child("title"));
             require(title != nullptr, "the capsule's title is the document's label");
             // The label's own font (unset would mean inherited): the capsule sets it.
