@@ -57,13 +57,13 @@ is a copy of PlaySuite's, so the shell part of PlaySuite's port was carried over
      Worker/CancellationFlag (in GUIForms::Threading's list).
 
 4. **cp33 (claude/batch-cp33):**
-   - Linux: main calls `std::setlocale(LC_CTYPE, "")`; CMakeLists.txt checks for libc++ 22 on Linux
+   - Linux: main calls `std::setlocale(LC_CTYPE, "")`; CMakeLists.txt checks for libc++ 23 on Linux
      (`GAMES_LINUX_LIBCXX_22`) when the application builds.
    - One module (owner rule: a shipped program has no native library dependency and is one module):
-     libc++, libc++abi and libunwind link statically through gui_forms/cmake/llvm22.cmake (GUI.Forms
+     libc++, libc++abi and libunwind link statically through gui_forms/cmake/llvm.cmake (GUI.Forms
      claude/cp33-libcxx-static 39d2ea6b0); CMakeLists.txt refuses a Linux tree whose link line lacks the
-     static archives; the native job installs libc++-22-dev, libc++abi-22-dev and libunwind-22-dev with
-     clang-22. GUI.Forms links into the executable once its claude/one-module lands (still SHARED at
+     static archives; the native job installs libc++-23-dev, libc++abi-23-dev and libunwind-23-dev with
+     clang-23. GUI.Forms links into the executable once its claude/one-module lands (still SHARED at
      cp33). tools/package_linux.py bundles no shared library and refuses a program whose readelf -d or ldd
      names the LLVM runtime or a libgui_forms library, or resolves anything outside the system's library
      folders (tools/test_package_linux.py, run before packaging). The LLVM licences still ship.
@@ -167,7 +167,7 @@ which the package finds beside itself), so `--features all`:
 python3 -B tools/build_sdk.py --target macos-arm64 --prefix <sdk> --features all
 # in this branch's checkout
 cmake -S . -B .build/conformance -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_TOOLCHAIN_FILE=<template_harness>/harness/cmake/llvm22.cmake \
+  -DCMAKE_TOOLCHAIN_FILE=<template_harness>/harness/cmake/llvm.cmake \
   -DGUIForms_DIR=<sdk>/lib/cmake/GUIForms -DGAMES_RUNTIME_ASSET_DIR=<prepared runtime assets>
 cmake --build .build/conformance --parallel 2
 ctest --test-dir .build/conformance --output-on-failure
@@ -220,7 +220,7 @@ Tests that should cover it:
   in arrange); the app-font API allows one load per name per process, so a second Collection in one process
   (the theme test makes one) finds the name taken unless the first released it. An installed GUI.Forms must
   export GUIForms::form_compiler.
-- The libc++ check runs before `find_package`; a Linux tree configured without llvm22.cmake now stops at
+- The libc++ check runs before `find_package`; a Linux tree configured without llvm.cmake now stops at
   configure.
 - The 51 accessors that delete their rvalue overload can refuse a call on a temporary; only a compile shows
   these.

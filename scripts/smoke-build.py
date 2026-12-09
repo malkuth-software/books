@@ -8,7 +8,7 @@ Run from the workspace root (Pocket Library's checkout). Configures
 leaves out GUI.Forms, the shell and every test that reads the library data
 or runtime assets. It builds what remains with clang (and ccache when
 present) and runs its tests: dogfood, paper_engine and pocketlibrary_library.
-It needs only CMake, Ninja, Python and the LLVM 22.1.8 toolchain the
+It needs only CMake, Ninja, Python and the LLVM 23.1.7 toolchain the
 bootstrap restores. The harness toolchain file is used when the harness is
 checked out at template_harness/; on macOS only when the LLVM runtime prefix
 it needs is named (BOOKS_LLVM_RUNTIME, HARNESS_LLVM_RUNTIME or
@@ -25,7 +25,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLCHAIN_FILE = ROOT / "template_harness" / "harness" / "cmake" / "llvm22.cmake"
+TOOLCHAIN_FILE = ROOT / "template_harness" / "harness" / "cmake" / "llvm.cmake"
 RUNTIME_VARIABLES = ("BOOKS_LLVM_RUNTIME", "HARNESS_LLVM_RUNTIME", "GUI_FORMS_LLVM_RUNTIME")
 
 

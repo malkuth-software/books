@@ -76,7 +76,7 @@ control headless.
 [docs/BUILDING.md](docs/BUILDING.md) and `.github/workflows/applications.yml` are the
 recipe for the application and its packages. Release CI pins GUI.Forms
 `9eac1f3f537060954e7fdda6c2bab0d47dfbf872` (GUI.Forms main after #524) from `malkuth-software/gui_forms` and follows
-its LLVM 22.1.8 contract on every platform (macOS 14.0 Apple silicon with GUI.Forms'
+its LLVM 23.1.7 contract on every platform (macOS 14.0 Apple silicon with GUI.Forms'
 bundled runtime, Windows 10, Ubuntu 24.04), restoring that revision's published
 compiler cache. The main workflow is the release gate, and every green push to `main`
 publishes a release.
@@ -109,16 +109,16 @@ the M4 and runs a command there; the mirror is disposable build input and takes 
 source edits, and the checkout must not be edited while a sync runs. The native build
 is `.build/app-dogfood`, against `~/Developer/PlaysuiteDependencies/toolkit-dogfood` and
 the prepared runtime `.build/runtime-shell` (prepared here, where FFmpeg is, and copied
-into the mirror). The development compiler is Homebrew LLVM 22.1.8.
+into the mirror). The development compiler is Homebrew LLVM 23.1.7.
 
 ```sh
 /Users/ultimussecundai/.local/bin/m4build -- sh -c '
   D=$HOME/Developer/PlaysuiteDependencies/toolkit-dogfood
-  export PATH=/opt/homebrew/opt/llvm@22/bin:/opt/homebrew/bin:$PATH
+  export PATH=/opt/homebrew/opt/llvm@23/bin:/opt/homebrew/bin:$PATH
   export CC=clang CXX=clang++ OBJCXX=clang++ CCACHE_BASEDIR=$PWD CCACHE_COMPILERCHECK=content
-  export GUI_FORMS_LLVM_RUNTIME=$D/toolchain/llvm-22.1.8-macos14
+  export GUI_FORMS_LLVM_RUNTIME=$D/toolchain/llvm-23.1.7-macos14
   cmake -S . -B .build/app-dogfood -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_TOOLCHAIN_FILE=$D/gui_forms/cmake/llvm22.cmake \
+    -DCMAKE_TOOLCHAIN_FILE=$D/gui_forms/cmake/llvm.cmake \
     -DGAMES_TOOLKIT_SOURCE_DIR=$D/gui_forms -DGAMES_RUNTIME_ASSET_DIR=$PWD/.build/runtime-shell \
     -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache \
     -DGUI_FORMS_SKIA_PREBUILT=ON -DGUI_FORMS_SKIA_OUT=$D/skia-out &&
