@@ -69,7 +69,7 @@ int main() {
             require(theme == (*(*created.application).resources()).theme_ptr(), "the window shows the application's theme");
             const gf::CompiledThemeRules& rules = (*theme).engine().rules();
             require(rules.rule_count() > rules.built_in_rule_count(), "the package's rules are there");
-            require(!window.theme_fallback().has_value(), "no fallback in the light scheme");
+            require(!window.theme_fallback().present(), "no fallback in the light scheme");
         }
         {
             const std::shared_ptr<games::Collection> shell =
@@ -84,7 +84,9 @@ int main() {
                 if ((*child).stable_id().value() == "collection.capsule")
                     capsule = std::dynamic_pointer_cast<games::CommandCapsule>(child);
             require(capsule != nullptr, "the shell has its capsule");
-            require((*capsule).type_name() == "command-capsule", "the capsule is the composite");
+            // A composite's type name is its registered name: the written (kebab case) name in
+            // snake case (GUI.Forms, composite_type_name; schema.md, owner decision 8).
+            require((*capsule).type_name() == "command_capsule", "the capsule is the composite");
             const std::shared_ptr<gf::Label> title = std::dynamic_pointer_cast<gf::Label>((*capsule).child("title"));
             require(title != nullptr, "the capsule's title is the document's label");
             // The label's own font (unset would mean inherited): the capsule sets it.

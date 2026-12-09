@@ -2,6 +2,7 @@
 #include <array>
 #include "gui_forms/basic_controls.hpp"
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 namespace games {
@@ -15,6 +16,11 @@ class GameButton : public gf::Button {
     void set_skin(ButtonSkin skin);
     [[nodiscard]] gf::AnatomyStateSet anatomy_states() const override;
     void on_paint(gf::Painter& painter, gf::Rect damage) override;
+
+  protected:
+    // The icon and label inside the game's face (inset from the control), as published
+    // parts that on_paint draws at.
+    void publish_part_geometry(std::span<gf::PartGeometry> geometry) const override;
 
   private:
     ButtonSkin skin_ = ButtonSkin::ivory;

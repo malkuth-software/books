@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <string_view>
 namespace games {
 static void gradient(gf::Painter& p, gf::Rect r, gf::Color a, gf::Color b) {
     const gf::GradientStop stops[] = {{0, a}, {1, b}};
@@ -74,17 +75,58 @@ gf::AnatomyStateSet GameButton::anatomy_states() const {
         states.insert(gf::AnatomyState::checked);
     return states;
 }
+namespace {
+// The game's face: the control less a point at each side and the top, three at the bottom.
+gf::Rect game_face(gf::Rect bounds) {
+    return gf::Rect{1, 1, bounds.width - 2, bounds.height - 3};
+}
+gf::PartGeometry* part_named(std::span<gf::PartGeometry> geometry, const gf::ControlAnatomy& anatomy,
+                             std::string_view name) {
+    const stxlib::Optional<gf::PartIndex> found = gf::find_part(anatomy, name);
+    const gf::PartIndex* const index = found.value();
+    if (index == nullptr || (*index).value >= geometry.size())
+        return nullptr;
+    return &geometry[(*index).value];
+}
+} // namespace
+void GameButton::publish_part_geometry(std::span<gf::PartGeometry> geometry) const {
+    gf::Button::publish_part_geometry(geometry);
+    // The content sits in the game's face, at rest whether pressed or not: the pressed look
+    // is the theme's pressed state.
+    gf::PartGeometry icon;
+    gf::PartGeometry label;
+    declare_content_drawn(icon, label, game_face(local_bounds()), selected.read(), false, gf::Point{},
+                          anatomy_states());
+    const gf::Rect icon_bounds = icon.drawn_bounds();
+    const gf::Rect label_bounds = label.drawn_bounds();
+    for (std::string_view name : {std::string_view{"icon"}, std::string_view{"glyph"}}) {
+        gf::PartGeometry* const part = part_named(geometry, anatomy(), name);
+        if (part == nullptr)
+            continue;
+        (*part).bounds = icon_bounds;
+        (*part).present = !icon_bounds.empty();
+        (*part).drawn = icon.drawn;
+        (*part).drawn_states = icon.drawn_states;
+    }
+    gf::PartGeometry* const shown = part_named(geometry, anatomy(), "label");
+    if (shown != nullptr) {
+        (*shown).bounds = label_bounds;
+        (*shown).present = !label_bounds.empty();
+        (*shown).drawn = label.drawn;
+        (*shown).drawn_states = label.drawn_states;
+    }
+}
 void GameButton::on_paint(gf::Painter& p, gf::Rect) {
     const gf::Rect b = client_rectangle();
-    const gf::Rect r{1, 1, b.width - 2, b.height - 3};
+    const gf::Rect r = game_face(b);
     const gf::AnatomyStateSet states = anatomy_states();
-    const bool down = pressed_visual();
     // The face's rim was a 1-point stroke centred on r (radius 5) and its highlight and
     // lowlight lines a point inside it; as the theme's border and first keyline ring,
     // inside the part, that is r grown by half a point.
     paint_skin_part(p, *this, gf::PartRole::face, outset(r, .5), states, 5.5);
     const ButtonContentInk ink{gf::ControlVisualRole::button, states, stxlib::Optional<gf::Color>::none()};
-    paint_button_content(p, r, text.read(), ink, {down ? 1.0 : 0, down ? 1.0 : 0}, selected.read());
+    const Parts declared = parts();
+    paint_button_content(p, declared.icon, declared.label, text.read(), ink, selected.read());
     // The focus ring was a 1-point stroke centred on {4, 4, w - 8, h - 9}, radius 3.
     if (focus_cue_visible())
         paint_skin_part(p, *this, gf::PartRole::focus, {3.5, 3.5, b.width - 7, b.height - 8}, states, 3.5);
