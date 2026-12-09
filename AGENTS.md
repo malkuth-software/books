@@ -75,7 +75,7 @@ control headless.
 
 [docs/BUILDING.md](docs/BUILDING.md) and `.github/workflows/applications.yml` are the
 recipe for the application and its packages. Release CI pins GUI.Forms
-`612c5bb578dea35a765d29ad30514f576cb73223` (GUI.Forms main after the 2026-12-08 merge) from `malkuth-software/gui_forms` and follows
+`df09d23b1d6bc2e538f45cc3e7eb5d349da813e3` (GUI.Forms main after the 2026-12-08 merge) from `malkuth-software/gui_forms` and follows
 its LLVM 23.1.7 contract on every platform (macOS 14.0 Apple silicon with GUI.Forms'
 bundled runtime, Windows 10, Ubuntu 24.04), restoring that revision's published
 compiler cache. The main workflow is the release gate, and every green push to `main`
