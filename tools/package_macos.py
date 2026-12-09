@@ -25,6 +25,16 @@ def dependencies(path):
     return [line.strip().split(" (", 1)[0] for line in run(["otool", "-L", str(path)]).splitlines()[1:]]
 
 
+# Gives the owner write permission on every file and folder under root. A build made
+# from a read-only GUI.Forms SDK copies its fonts and notices into the bundle read-only;
+# shutil.copytree carries that mode, and the next copy over them (copy_resources) or
+# strip would be refused.
+def make_writable(root):
+    for path in [root, *root.rglob("*")]:
+        if not path.is_symlink():
+            path.chmod(path.stat().st_mode | 0o200)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--build", type=Path, required=True)
@@ -44,6 +54,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     app = output / "Pocket Library.app"
     shutil.copytree(source_app, app)
+    make_writable(app)
     executable = app / "Contents/MacOS/pocketlibrary"
     original_executable = source_app / "Contents/MacOS/pocketlibrary"
     frameworks = app / "Contents/Frameworks"
@@ -55,6 +66,7 @@ def main():
     if built.get("llvm_version") != "22.1.8" or built.get("deployment_target") != "14.0":
         raise RuntimeError("Review the runtime and its license notices before packaging another LLVM runtime")
     shutil.copytree(runtime / "share/licenses/llvm-runtimes", resources / "licenses/LLVM")
+    make_writable(app)
     plist_path = app / "Contents/Info.plist"
     plist = plistlib.loads(plist_path.read_bytes())
     plist["LSMinimumSystemVersion"] = "14.0"

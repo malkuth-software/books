@@ -79,6 +79,10 @@ jobs:
         run: /usr/bin/python3 tools/prepare_portable_assets.py --output build/runtime-assets --ffmpeg ffmpeg
       - name: Check first-party C++ style
         run: python3 scripts/check-style.py
+      # The std:: weak-spots S1 rules with their shrink-only allowance
+      # (tools/std_rules.toml).
+      - name: Check the standard-library rules
+        run: python3 -I tools/check_std_rules.py --config tools/std_rules.toml
       - name: Verify and archive resources
         run: |
           /usr/bin/python3 tools/verify_portable_assets.py --runtime build/runtime-assets
@@ -411,7 +415,10 @@ jobs:
           echo "GUI_FORMS_SDK=$RUNNER_TEMP/gui-forms-sdk" >> "$GITHUB_ENV"
       - name: Package Windows application and installer
         if: runner.os == 'Windows'
-        run: python tools/package_windows.py --build .build/native/app --toolkit "$GUI_FORMS_SDK" --source-revision "$GITHUB_SHA" --installer
+        # tools/test_package_windows.py tests the package's target naming first.
+        run: |
+          python -B tools/test_package_windows.py
+          python tools/package_windows.py --build .build/native/app --toolkit "$GUI_FORMS_SDK" --source-revision "$GITHUB_SHA" --installer
       - name: Package macOS application and installer
         if: runner.os == 'macOS'
         run: python3 tools/package_macos.py --build .build/native/app --toolkit "$GUI_FORMS_SDK" --source-revision "$GITHUB_SHA" --runtime "$GUI_FORMS_LLVM_RUNTIME"
