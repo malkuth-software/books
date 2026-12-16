@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   changes:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     outputs:
       build: ${{ steps.paths.outputs.build }}
@@ -48,7 +48,7 @@ jobs:
   prepare:
     needs: changes
     if: needs.changes.outputs.build == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -113,7 +113,7 @@ jobs:
           - runner: ubuntu-24.04-arm
             platform: linux-arm64
             shell: bash
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ (matrix.runner == 'ubuntu-24.04') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || matrix.runner }}
     timeout-minutes: 30
     env:
       HARNESS_WORKSPACE: ${{ github.workspace }}
@@ -204,7 +204,7 @@ jobs:
           - runner: ubuntu-24.04-arm
             platform: linux-arm64
             shell: bash
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ (matrix.runner == 'ubuntu-24.04') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || matrix.runner }}
     timeout-minutes: 60
     defaults:
       run:
@@ -513,7 +513,7 @@ jobs:
     name: Pocket Library CI summary
     if: always()
     needs: [changes, prepare, core, native]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - name: Require every needed job
