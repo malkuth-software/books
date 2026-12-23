@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import plistlib
 import re
@@ -10,7 +11,8 @@ import subprocess
 from package_common import ROOT, copy_resources, project_version, write_manifest
 
 # The harness at the commit harness.lock pins (CI checks it out at template_harness/).
-HARNESS = ROOT / "template_harness" / "harness"
+# The in-house build (tools/build_in_house.py) names the harness it runs from.
+HARNESS = Path(os.environ.get("HARNESS_TAPEOUT_TOOLS") or ROOT / "template_harness" / "harness")
 
 
 def run(arguments):

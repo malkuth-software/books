@@ -72,3 +72,9 @@ Windows installer creation requires NSIS. Linux packaging requires patchelf and 
 Every push to `main` that passes all four native application jobs publishes a release, `0.2.<run number>`; a `v<version>` tag in the `0.2` series publishes that version. The series moved from 0.1 to 0.2 at the 2026-10-27 history reset, so every new release is above anything published before it. The workflow publishes installers, archives and SHA-256 checksums only after all four native application jobs pass.
 
 Sponsor: Rainstar
+
+## In-house builds
+
+`python3 tools/build_in_house.py --target <target>` builds and packages the Pocket Library from a GUI.Forms SDK that is already built and stored. GUI.Forms itself is never compiled: the command stops when the stored SDK for `gui_forms.lock` is missing, and fails if a GUI.Forms, stx or STXlib source was compiled. The packages go to `dist/<target>`, with `tapeout.json` naming what they were made from. Targets are `linux-x64`, `linux-arm64`, `macos-arm64` (on a Mac) and `windows-x64`. The portable assets are prepared with Pillow and FFmpeg, or taken from `--assets <dir>`, a set prepared on any host. A Windows installer needs `makensis` 3.10, a Debian package `dpkg-deb`.
+
+It needs a template_harness checkout that has `harness/tapeout_app.py` (in or beside this checkout, or named by `HARNESS_TAPEOUT_TOOLS`) and this host's tapeout configuration; template_harness's `docs/adopting.md`, "One tapeout for every application", describes both. GitHub's workers use their own workflows.
