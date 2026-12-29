@@ -9,9 +9,19 @@ namespace pl {
 
 Printer::Printer()
     : fonts_(std::make_unique<page::FontSet>()), typesetter_(std::make_unique<page::Typesetter>(*fonts_)),
+      shelf_typesetter_(std::make_unique<page::Typesetter>(*fonts_)),
       rasterizer_(std::make_unique<page::PageRasterizer>(*fonts_)) {}
 
 Printer::~Printer() = default;
+
+void Printer::set_device_size(int width, int height) {
+    if (width == device_width_ && height == device_height_)
+        return;
+    device_width_ = width;
+    device_height_ = height;
+    (*rasterizer_).clear_cache();
+    (*shelf_typesetter_).clear_cache();
+}
 
 bool Printer::load() {
     if (tried_)

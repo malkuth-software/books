@@ -259,8 +259,13 @@ bool LibraryFile::read(std::size_t index, std::string& out) {
             return false;
         packed = std::string_view(reinterpret_cast<const char*>(decoded.data()), decoded.size());
     }
+    // The stated length is admitted against what the packed text can make before anything is
+    // reserved for it, and unpacking stops at it.
+    if (book.length > (*packer_).greatest_unpacked(packed.size()))
+        return false;
     out.reserve(book.length);
-    if (!(*packer_).unpack(packed, out) || out.size() != book.length || sha256(bytes_of(out)) != book.digest) {
+    if (!(*packer_).unpack(packed, out, book.length) || out.size() != book.length ||
+        sha256(bytes_of(out)) != book.digest) {
         out.clear();
         return false;
     }

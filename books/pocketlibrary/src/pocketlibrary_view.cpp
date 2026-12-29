@@ -185,6 +185,7 @@ void PocketLibraryView::arrange(gf::Rect bounds) {
     device_width_ = std::max(1, static_cast<int>(std::lround(bounds.width * scale_)));
     device_height_ = std::max(1, static_cast<int>(std::lround(bounds.height * scale_)));
     frame_.resize(device_width_, device_height_);
+    printer_.set_device_size(device_width_, device_height_);
     lay_out_bookcase();
     place_search();
     // A reconfigure replaces the buffers and starts the generations again, so the

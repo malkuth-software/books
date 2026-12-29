@@ -407,6 +407,13 @@ const ShapedRun& Typesetter::shaped(const TextStyle& style, std::string_view utf
     return (*inserted.first).second;
 }
 
+void Typesetter::clear_cache() {
+    shape_cache_.clear();
+    counters_.shape_cache_entries = 0U;
+    counters_.shape_cache_glyphs = 0U;
+    counters_.shape_cache_key_bytes = 0U;
+}
+
 void Typesetter::set_paragraph(const ParagraphInput& input, const ParagraphFrame& frame,
                                std::vector<LineBox>& lines) {
     const std::string_view text = input.text;

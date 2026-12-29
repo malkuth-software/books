@@ -12,7 +12,9 @@
 //
 // Packing is exact: unpack(pack(text)) == text for any normalized records, including
 // words and characters the tables have never seen.
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -45,9 +47,14 @@ class TextPacker {
     // Packs normalized records. False when they are not well-formed records (a field
     // holding a byte the packing reserves), leaving `out` empty.
     [[nodiscard]] bool pack(std::string_view records, std::string& out) const;
-    // Unpacks bytes made by pack(). False, with `out` empty, when they are damaged.
-    // `out`'s capacity is used as it is: reserving the text's length saves growing it.
-    [[nodiscard]] bool unpack(std::string_view packed, std::string& out) const;
+    // Unpacks bytes made by pack(). False, with `out` empty, when they are damaged or would
+    // make more than `length` bytes: the text stops at the length it must have and never grows
+    // far past it. `out`'s capacity is used as it is: reserving the text's length saves growing it.
+    [[nodiscard]] bool unpack(std::string_view packed, std::string& out,
+                              std::size_t length = std::numeric_limits<std::size_t>::max()) const;
+    // The most text `packed_size` packed bytes can unpack to with these tables: a stated length
+    // past it is refused before anything is reserved for it.
+    [[nodiscard]] std::size_t greatest_unpacked(std::size_t packed_size) const;
 
   private:
     PackTables tables_;
@@ -60,6 +67,7 @@ class TextPacker {
     std::string spellings_;
     std::vector<std::uint32_t> spelling_at_;
     std::vector<std::string> character_spellings_;
+    std::size_t widest_ = 32;   // the most one packed byte unpacks to (a word and its space, or markup)
     class Output;
     void pack_text(std::string_view text, std::string& out) const;
     [[nodiscard]] bool unpack_text(std::string_view packed, std::size_t& at, Output& out) const;

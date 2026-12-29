@@ -4,6 +4,7 @@
 #include <array>
 #include <bit>
 #include <cstring>
+#include <limits>
 
 namespace pl {
 namespace {
@@ -855,8 +856,11 @@ std::uint8_t byte_before(const std::uint8_t* data, std::size_t position, std::si
 bool decode_from(std::span<const std::uint8_t> code, std::size_t length, std::vector<std::uint8_t>& out,
                  Model& model, std::span<const std::uint8_t> history) {
     // The output is sized once and written in place; matches that do not overlap
-    // themselves are copied as blocks.
+    // themselves are copied as blocks. A length the code cannot hold is refused first.
     out.clear();
+    if (length > lz_greatest_length(code.size())) {
+        return false;
+    }
     out.resize(length + copy_slack);
     std::uint8_t* const data = out.data();
     const std::size_t reach = history.size();
@@ -864,7 +868,8 @@ bool decode_from(std::span<const std::uint8_t> code, std::size_t length, std::ve
     RangeDecoder coder(code);
     std::array<std::uint32_t, 4> reps{};
     int state = 0;
-    while (position < length) {
+    // Running out of code is the loop's own end, on every path (a literal as a match).
+    while (position < length && !coder.overrun()) {
         const std::size_t s = static_cast<std::size_t>(state);
         if (coder.bit(model.is_match[s]) == 0) {
             const std::uint8_t previous = position > 0 ? data[position - 1] : (reach > 0 ? history[reach - 1] : 0);
@@ -947,7 +952,7 @@ bool decode_from(std::span<const std::uint8_t> code, std::size_t length, std::ve
             return false;
         }
     }
-    if (coder.overrun()) {
+    if (position < length || coder.overrun()) {
         out.clear();
         return false;
     }
@@ -956,6 +961,14 @@ bool decode_from(std::span<const std::uint8_t> code, std::size_t length, std::ve
 }
 
 }  // namespace
+
+std::size_t lz_greatest_length(std::size_t code_size) {
+    constexpr std::size_t bytes_per_code_byte = 8192;
+    constexpr std::size_t read_past = 9;
+    const std::size_t most = (std::numeric_limits<std::size_t>::max() / bytes_per_code_byte) - read_past;
+    const std::size_t size = std::min(code_size, most);
+    return (size + read_past) * bytes_per_code_byte;
+}
 
 bool lz_decode(std::span<const std::uint8_t> code, std::size_t length, std::vector<std::uint8_t>& out) {
     Model model;
