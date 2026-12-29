@@ -79,8 +79,9 @@ if(GAMES_BUILD_APPLICATION)
   # The SDK carries the text masks (GUI.Forms' CI builds them into every SDK)
   # and finds STXlib beside itself (find_dependency(stxlib)), whose glyph engine
   # (stxlib::algorithms) the page compositor sets type with. The loop transport
-  # is a development component no published SDK builds; src/pcm_player.* uses
-  # it only when the SDK defines GUI_FORMS_AUDIO_LOOP_TRANSPORT.
+  # is optional: an SDK built before GUI.Forms published every component lacks
+  # it, and src/pcm_player.* uses it only when the SDK defines
+  # GUI_FORMS_AUDIO_LOOP_TRANSPORT.
   find_package(GUIForms ${GAMES_GUI_FORMS_MINIMUM} CONFIG REQUIRED
     COMPONENTS Application Audio TextMasks OPTIONAL_COMPONENTS AudioLoopTransport)
 endif()
