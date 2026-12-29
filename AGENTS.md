@@ -94,12 +94,15 @@ control headless.
 ## Building
 
 [docs/BUILDING.md](docs/BUILDING.md) and `.github/workflows/applications.yml` are the
-recipe for the application and its packages. Release CI pins GUI.Forms
-`df09d23b1d6bc2e538f45cc3e7eb5d349da813e3` (GUI.Forms main after the 2026-12-08 merge) from `malkuth-software/gui_forms` and follows
-its LLVM 23.1.7 contract on every platform (macOS 14.0 Apple silicon with GUI.Forms'
-bundled runtime, Windows 10, Ubuntu 24.04), restoring that revision's published
-compiler cache. The main workflow is the release gate, and every green push to `main`
-publishes a release.
+recipe for the application and its packages. GUI.Forms comes prebuilt and is never compiled
+here: `devkit.toml` pins it by major with two floors (version 1.0.6 and commit
+`1604fb1e5f078c7691e7d2d4674eb4c84ae8a90a`, GUI.Forms main on 2026-12-29), and the devkit
+harness (`malkuth-software/gui_forms_devkit` at the commit `harness.lock` pins, checked out at
+`.devkit/`) resolves it to the newest green build at or above both, unpacks that build's SDK
+at `.sdk/gui-forms-sdk`, and stops a build that would compile GUI.Forms (the build guard).
+Every platform follows the harness's LLVM 23.1.7 contract (macOS 14.0 Apple silicon with the
+bundled runtime, Windows 10 on STXlib's own runtime, Ubuntu 24.04). The main workflow is the
+release gate, and every green push to `main` publishes a release.
 
 Every change reaches `main` through a pull request whose checks pass; nothing is pushed
 to `main` directly, from the M4 or anywhere else. Open the PR from a branch, set it to
@@ -123,25 +126,28 @@ ctest --test-dir .build/portable-core --output-on-failure --timeout 120
 
 ### The M4 Mini
 
-The authoritative checkout is `/Users/ultimussecundai/Developer/books`. `m4build`
+The authoritative checkout is `~/Developer/books` on the development Mac. `m4build`
 syncs the checkout it is run from to its own mirror under `~/Developer/CodexBuilds/` on
 the M4 and runs a command there; the mirror is disposable build input and takes no
 source edits, and the checkout must not be edited while a sync runs. The native build
-is `.build/app-dogfood`, against `~/Developer/PlaysuiteDependencies/toolkit-dogfood` and
-the prepared runtime `.build/runtime-shell` (prepared here, where FFmpeg is, and copied
-into the mirror). The development compiler is Homebrew LLVM 23.1.7.
+is `.build/app-dogfood`, against the prebuilt SDK the devkit harness fetches into the
+mirror and the prepared runtime `.build/runtime-shell` (prepared here, where FFmpeg is,
+and copied into the mirror). The development compiler is the harness's LLVM 23.1.7.
 
 ```sh
-/Users/ultimussecundai/.local/bin/m4build -- sh -c '
-  D=$HOME/Developer/PlaysuiteDependencies/toolkit-dogfood
+~/.local/bin/m4build -- sh -c '
+  test -d .devkit || git clone -q https://github.com/malkuth-software/gui_forms_devkit .devkit
+  git -C .devkit checkout -q --detach "$(sed -n "s/^commit = \"\(.*\)\"$/\1/p" harness.lock)"
+  export HARNESS_PROJECT=$PWD/harness.toml HARNESS_WORKSPACE=$PWD HARNESS_ENV_PREFIX=BOOKS
+  export DEVKIT_HARNESS=$PWD/.devkit/harness/harness
   export PATH=/opt/homebrew/opt/llvm@23/bin:/opt/homebrew/bin:$PATH
-  export CC=clang CXX=clang++ OBJCXX=clang++ CCACHE_BASEDIR=$PWD CCACHE_COMPILERCHECK=content
-  export GUI_FORMS_LLVM_RUNTIME=$D/toolchain/llvm-23.1.7-macos14
+  export CC=clang CXX=clang++ OBJCXX=clang++ BOOKS_LLVM_RUNTIME=$PWD/.build/toolchain/llvm-23.1.7-macos14
+  python3 -B $DEVKIT_HARNESS/resolve_gui_forms.py resolve --devkit devkit.toml --workspace . &&
+  python3 -B $DEVKIT_HARNESS/resolve_gui_forms.py fetch --platform macos-arm64 --workspace . &&
+  python3 -B $DEVKIT_HARNESS/restore_local.py runtime --platform macos-arm64 &&
   cmake -S . -B .build/app-dogfood -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_TOOLCHAIN_FILE=$D/gui_forms/cmake/llvm.cmake \
-    -DGAMES_TOOLKIT_SOURCE_DIR=$D/gui_forms -DGAMES_RUNTIME_ASSET_DIR=$PWD/.build/runtime-shell \
-    -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache \
-    -DGUI_FORMS_SKIA_PREBUILT=ON -DGUI_FORMS_SKIA_OUT=$D/skia-out &&
+    -DCMAKE_TOOLCHAIN_FILE=$DEVKIT_HARNESS/cmake/llvm.cmake \
+    -DGAMES_RUNTIME_ASSET_DIR=$PWD/.build/runtime-shell &&
   cmake --build .build/app-dogfood --target all -j2 &&
   ctest --test-dir .build/app-dogfood --output-on-failure --timeout 300'
 ```

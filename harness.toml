@@ -1,0 +1,91 @@
+# Pocket Library's project file (the devkit harness's harness/project.py reads
+# it; CI sets HARNESS_PROJECT to it and HARNESS_WORKSPACE to the checkout).
+#
+# Pocket Library (malkuth-software/books) is PlaySuite's shell with one
+# volume: a bookcase of books, set as printed pages. It links the prebuilt
+# GUI.Forms SDK devkit.toml resolves to (.sdk/gui-forms-sdk) and compiles none
+# of GUI.Forms. The checkout is the workspace root: .devkit/, .sdk/, .build/,
+# .ccache/, .ci/ and .toolchain/ sit inside it, ignored by .gitignore.
+
+schema = 1
+
+[project]
+name = "books"
+repository = "malkuth-software/books"
+source_dir = "."
+# .build/native-<platform>/books
+build_name = "books"
+# BOOKS_LLVM_RUNTIME (macOS and Linux: harness/cmake/llvm.cmake), BOOKS_PLATFORM, ...
+env_prefix = "BOOKS"
+
+[ci]
+artifact_prefix = "books-"
+# The release gate: builds and packages every host, and publishes from a green
+# main. Its matrix job is named "native (<runner>, <platform>, <shell>)".
+native_workflow = ".github/workflows/applications.yml"
+native_job = "native"
+
+[toolchain]
+# The Windows toolchain GUI.Forms publishes and builds its SDK with.
+repository = "malkuth-software/gui_forms"
+asset_prefix = "gui-forms-toolchain-"
+
+[tests]
+name_prefixes = []
+
+# consumer: building the application against the prebuilt SDK and running its
+# native tests under a virtual display on Ubuntu 24.04. programs adds what
+# packaging and the package smoke test need.
+[linux_packages.consumer]
+packages = [
+    "cmake", "ninja-build", "ccache", "pkg-config",
+    "libx11-dev", "libxext-dev", "libxrandr-dev", "libxcursor-dev", "libxfixes-dev", "libxi-dev",
+    "libatk1.0-dev", "libatk-bridge2.0-dev", "libasound2t64",
+    "xvfb", "xauth",
+]
+
+[linux_packages.programs]
+extends = "consumer"
+packages = ["patchelf", "dpkg-dev"]
+
+# core: the portable library core without GUI.Forms (GAMES_BUILD_APPLICATION=OFF),
+# which the bootstrap's smoke build compiles and tests.
+[linux_packages.core]
+packages = ["cmake", "ninja-build", "ccache"]
+
+[state_machines]
+first_party_dirs = ["src", "tests", "books", "shared", "new-games"]
+vocabulary_headers = []
+# Owning areas by path prefix, most specific first.
+areas = [
+    ["books/", "library"],
+    ["shared/", "paper"],
+    ["new-games/", "kit"],
+    ["src/", "shell"],
+    ["tests/", "tests"],
+]
+full_tree_triggers = ["harness.lock", "devkit.toml"]
+
+[build]
+configure_variables = []
+
+[cache_manifest]
+profile = "Pocket Library native Release against the prebuilt GUI.Forms SDK"
+
+[cache_manifest.native_options]
+build_type = "Release"
+cxx_standard = 20
+
+# The devkit's bootstrap (sh bootstrap.sh --workspace DIR --project-file
+# DIR/harness.toml): the Windows toolchain, then the smoke build:
+# scripts/smoke-build.py configures .build/native-<platform>/books-smoke with
+# GAMES_BUILD_APPLICATION=OFF (no GUI.Forms, runtime assets or library data),
+# builds the library core and runs dogfood, paper_engine and
+# pocketlibrary_library. {python} is the interpreter running the bootstrap.
+[bootstrap]
+restore = ["toolchain"]
+notes_repository = "malkuth-software/notes"
+notes_branch = "books"
+projects_repository = "malkuth-software/projects"
+smoke = ["{python}", "scripts/smoke-build.py"]
+linux_packages = "core"

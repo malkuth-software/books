@@ -32,11 +32,11 @@ if(GAMES_BUILD_APPLICATION)
     "${GAME_MODULE_DIR}/src/book_layout.cpp")
   target_include_directories(pl_page PUBLIC "${GAME_MODULE_DIR}/src")
   target_link_libraries(pl_page PUBLIC pl_core paper_core)
-  # Both an installed GUI.Forms (its package finds STXlib) and a source build
-  # (cmake/Stx.cmake imports the stx package's STXlib) define stxlib::algorithms.
+  # The prebuilt GUI.Forms SDK's package finds STXlib beside itself and so
+  # defines stxlib::algorithms.
   if(NOT TARGET stxlib::algorithms)
-    message(FATAL_ERROR "pl_page needs STXlib's stxlib::algorithms, which GUI.Forms brings: "
-                        "configure with GUIForms_DIR or GAMES_TOOLKIT_SOURCE_DIR")
+    message(FATAL_ERROR "pl_page needs STXlib's stxlib::algorithms, which the GUI.Forms SDK brings: "
+                        "resolve and fetch the SDK (docs/BUILDING.md)")
   endif()
   target_link_libraries(pl_page PRIVATE stxlib::algorithms)
   if(NOT MSVC)

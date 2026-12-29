@@ -24,7 +24,7 @@ ARCHES = ("x64", "arm64")
 
 
 def default_arch():
-    """The target CI names (HARNESS_WINDOWS_ARCH, template_harness harness/windows_target.py), else x64."""
+    """The target CI names (HARNESS_WINDOWS_ARCH, the devkit harness's harness/windows_target.py), else x64."""
     named = os.environ.get("HARNESS_WINDOWS_ARCH", "").strip().lower()
     return named if named in ARCHES else "x64"
 

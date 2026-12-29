@@ -1,22 +1,34 @@
 # Build the Pocket Library
 
-Use CMake 3.25 or later, Ninja and LLVM 23.1.7. The repository's `Build installable Pocket Library` workflow is the executable build recipe for each released platform. GUI.Forms has its own repository, `malkuth-software/gui_forms` (split from `file_manager`'s `gui_forms/` subtree on 2026-10-07). The workflow checks it out at `9eac1f3f537060954e7fdda6c2bab0d47dfbf872` (GUI.Forms main after #524: Windows on the bash route and the own runtime) into `gui_forms/`. On Windows it first restores the tools the pinned template_harness pins in `harness/windows_toolchain.json` (LLVM 23.1.7's, CMake's, Ninja's and ccache's own release archives, checked by sha256) with its `.github/actions/windows-tools`, and runs the steps on the runner's Git Bash. Every Windows compile then targets x86_64-pc-windows-msvc on STXlib's own runtime (`.github/actions/windows-own-runtime`: GUI.Forms' `tools/own_runtime.py` and the toolchain `tools/toolkit_configure.py toolchain` prints), never the runner's Visual C++ STL or Windows SDK, and `own_runtime.py evidence` proves each build read only the own runtime. It then fetches GUI.Forms' pinned text dependencies, builds its CPU renderer where required, and prepares the resources, the library's parts among them. The GUI.Forms revisions books has built against since 6fd0071 (2026-10-13) added owner-held event handlers (`gf::on`), application-owned `Command` and `Value` state with control binding, the collection controls the shell uses, the `AtomicThreadPool`/`Worker` threading utilities (the shared `GUIForms::Threading` library, which `GUIForms::Audio` and `GUIForms::Application` both carry: never also link static Core), a view-bound display link on macOS, and stx_vorbis, GUI.Forms' own Vorbis decoder with bounded BFFT synthesis, which replaces stb_vorbis (`GUI_FORMS_AUDIO_VORBIS_BACKEND=stx`, forced in our CMake). Audio loads are cancelled with `gui_forms::CancellationFlag`. It requires a full rebuild of every consumer. It also presents a live surface under floating controls without repainting the window around them on every frame, copies only the damage a live surface publishes (`LiveSurfaceWriteLease::publish(damage)` promises every pixel outside it equals the previous publication), and keeps shaped text and blurred shadows with each control's recorded paint.
+Use CMake 3.25 or later, Ninja, Python 3.11 or later and LLVM 23.1.7. The repository's `Build installable Pocket Library` workflow (`.github/workflows/applications.yml`) is the executable build recipe for each released platform.
 
-Every platform follows GUI.Forms' LLVM 23 contract (`gui_forms/docs/COMPILER_CACHE.md`): one compiler, LLVM 23.1.7, named `clang`/`clang++` (`CC`, `CXX` and, on macOS, `OBJCXX`), and `-DCMAKE_TOOLCHAIN_FILE=<workspace>/gui_forms/cmake/llvm.cmake`.
+GUI.Forms comes prebuilt; nothing of it is compiled here. `devkit.toml` pins it by major with two floors (the version `minimum` and the commit `minimum_revision`), and the devkit harness resolves the pin to the newest green GUI.Forms build at or above both and unpacks that build's SDK at `.sdk/gui-forms-sdk`. The harness is the GUI.Forms devkit's (`malkuth-software/gui_forms_devkit`, `harness/`), checked out at `.devkit/` at the commit `harness.lock` pins; `harness.toml` is Pocket Library's project file for its tools. `CMakeLists.txt` includes the harness's `DevkitBuildGuard.cmake`, which puts the SDK first on the package path, compiles through ccache with the environment the SDK was built in, and stops a configure or build that would compile GUI.Forms from source or miss the SDK, saying why (`-DGUI_FORMS_DEVKIT_ALLOW_FULL_BUILD=ON` builds anyway).
 
-| Platform | Compiler | Minimum |
-|---|---|---|
-| macOS | Homebrew `llvm@23` | macOS 14.0, Apple silicon only |
-| Linux x64 and arm64 | LLVM's own 23.1.7 release archive (template_harness `harness/linux_llvm.py`, sha256-pinned) | Ubuntu 24.04 |
-| Windows | MSYS2 CLANG64 clang 23.1.7 (with winpthreads) | Windows 10 |
+```sh
+git clone https://github.com/malkuth-software/gui_forms_devkit .devkit
+git -C .devkit checkout --detach "$(sed -n 's/^commit = "\(.*\)"$/\1/p' harness.lock)"
+export HARNESS_PROJECT=$PWD/harness.toml HARNESS_WORKSPACE=$PWD HARNESS_ENV_PREFIX=BOOKS
+export DEVKIT_HARNESS=$PWD/.devkit/harness/harness
+python3 -B "$DEVKIT_HARNESS/resolve_gui_forms.py" resolve --devkit devkit.toml --workspace .
+python3 -B "$DEVKIT_HARNESS/resolve_gui_forms.py" fetch --platform <platform> --workspace .
+python3 -B "$DEVKIT_HARNESS/restore_local.py" runtime --platform <platform>
+```
 
-On macOS the compiler is Homebrew's, but the C++ runtime is not: Homebrew's libc++ requires macOS 26. GUI.Forms builds libc++, libc++abi and libunwind from pinned LLVM 23.1.7 source for macOS 14 (`template_harness/harness/build_macos_runtimes.py`, which moved there from GUI.Forms); set `GUI_FORMS_LLVM_RUNTIME` to that folder. The toolchain file adds its headers, libraries and the 14.0 minimum, and `tools/package_macos.py --runtime "$GUI_FORMS_LLVM_RUNTIME"` ships those three libraries (about 1.6 MB) with their notices and audits the app's minimum.
+`resolve` writes `.ci/gui_forms-resolved.json`, the record of the build (its commit, version and assets); the packages copy its commit into their manifests. `fetch` downloads and checks that build's SDK for one platform and restores the C++ runtime it publishes; `restore_local.py runtime` verifies the runtime, and builds it only when none verifies. `resolve --revision <commit>` takes one GUI.Forms build exactly. Raise `minimum_revision` in the commit that first uses GUI.Forms API newer than it.
 
-GUI.Forms publishes a compiler cache from each tested main build as the prerelease `build-<revision>`, for macOS arm64, Linux x64, Linux arm64 and Windows x64; the macOS archive also carries the runtime. `tools/restore_toolkit_cache.py <platform>` downloads the one for the pin, checks it against the digest recorded there and the revision in its manifest, and unpacks it; on macOS it then verifies the runtime against the local compiler and SDK and rebuilds it from source if they differ. The workflow builds in `.build/native/app` with `CCACHE_BASEDIR` at the workspace, matching GUI.Forms' layout so cached toolkit objects match. A miss only compiles from source. Update the pin, the digests and the package revision in `tools/package_common.py` together.
+Every platform follows the harness's LLVM 23.1.7 contract: one compiler, named `clang`/`clang++` (`CC`, `CXX` and, on macOS, `OBJCXX`), the same build that compiled the SDK.
 
-The source integration uses public GUI.Forms APIs for native windows, input, presentation, text masks and audio. An installed GUI.Forms can replace the source when it was built with every feature (`tools/build_sdk.py --features all`, GUI.Forms ec23f9d8 or later, as the local lockstep install is): configure with `-DGUIForms_DIR=<prefix>/lib/cmake/GUIForms` instead of `GAMES_TOOLKIT_SOURCE_DIR`. It then supplies the text masks and the loop transport, and its package finds STXlib, whose glyph engine (`stxlib::algorithms`) the page compositor sets type with; GUI.Forms has had no FreeType or HarfBuzz since 2026-11-16. On Windows, put `<prefix>/bin` on `PATH` for the tests. CI still builds from source. The Pocket Library does not install or export an SDK. Apple framework adaptation is confined to GUI.Forms; the application and its adapters compile as C++.
+| Platform | Compiler | Toolchain file | Minimum |
+|---|---|---|---|
+| macOS | the harness's LLVM 23.1.7 package (`pinned_toolchain.py`) and its patched `ld64.lld` (`pinned_lld.py`), macOS 15 SDK | `.devkit/harness/harness/cmake/llvm.cmake` | macOS 14.0, Apple silicon only |
+| Linux x64 and arm64 | LLVM's own 23.1.7 release archive (`linux_llvm.py`, sha256-pinned) | `.devkit/harness/harness/cmake/llvm.cmake` | Ubuntu 24.04 |
+| Windows | LLVM's own 23.1.7 release archive (`windows_toolchain.py`), on STXlib's own runtime | GUI.Forms' `cmake/llvm-windows-msvc.cmake` at the resolved commit | Windows 10 |
 
-The quickest check that a workspace builds is `python3 scripts/smoke-build.py`, the template_harness bootstrap's smoke command. It configures `.build/native-<platform>/books-smoke` with `GAMES_BUILD_APPLICATION=OFF`: no GUI.Forms, no runtime assets and no library data. It builds the library core with the harness toolchain file and runs the dogfood, paper_engine and pocketlibrary_library tests.
+On macOS and Linux the toolchain file reads the C++ runtime's prefix from `BOOKS_LLVM_RUNTIME` (`.build/toolchain/llvm-23.1.7-macos14` on macOS; on Linux the directory `linux_runtime_manifest.py --directory-name` names): libc++, libc++abi and libunwind of LLVM 23.1.7, linked statically on Linux and shipped inside the app on macOS (`tools/package_macos.py --runtime "$BOOKS_LLVM_RUNTIME"`). Every Windows compile targets x86_64-pc-windows-msvc on STXlib's own runtime, never the runner's Visual C++ STL or Windows SDK: GUI.Forms' `tools/own_runtime.py`, from a checkout of the resolved commit, restores the runtime the build publishes or builds it from the STXlib commit GUI.Forms' stx pin names, `tools/toolkit_configure.py toolchain` prints the configure options beside the toolchain file (`.github/actions/windows-own-runtime`), and `own_runtime.py evidence` proves each build read only the own runtime.
+
+The SDK carries the text masks, the audio engine, the form compiler that compiles `controls/command-capsule.control`, the theme compiler that embeds `themes/playsuite`, GUI.Forms' fonts and notices, and the stx packages with STXlib, whose glyph engine (`stxlib::algorithms`) the page compositor sets type with. The audio loop transport is a development component no published SDK builds; the shell uses it only when the SDK defines `GUI_FORMS_AUDIO_LOOP_TRANSPORT`. Apple framework adaptation is confined to GUI.Forms; the application and its adapters compile as C++.
+
+The quickest check that a workspace builds is `python3 scripts/smoke-build.py`, the harness bootstrap's smoke command. It configures `.build/native-<platform>/books-smoke` with `GAMES_BUILD_APPLICATION=OFF`: no GUI.Forms, no runtime assets and no library data. It builds the library core with the harness toolchain file and runs the dogfood, paper_engine and pocketlibrary_library tests.
 
 Prepare resources once with Python and FFmpeg (with libvorbis):
 
@@ -35,35 +47,28 @@ the network. The `library-data` release is build input, not an app release: keep
 whenever old releases are removed. Making and publishing parts is in
 [`books/pocketlibrary/COMPRESSION.md`](../books/pocketlibrary/COMPRESSION.md).
 
-Fetch the toolkit text dependencies:
+With absolute paths for the resource directory, configure with the toolchain file of the table above:
 
 ```sh
-sh gui_forms/third_party/fetch_text_stack.sh
-sh gui_forms/third_party/fetch_linebreak.sh
-```
-
-On Windows, MSYS2 CLANG64 supplies the compiler, CMake and Ninja. No Skia build is required. With absolute paths for the two resource directories:
-
-```sh
-cmake -S . -B build/app -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DGAMES_TOOLKIT_SOURCE_DIR=<absolute-gui_forms-checkout> \
+cmake -S . -B .build/native-<platform>/books -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=$PWD/.devkit/harness/harness/cmake/llvm.cmake \
   -DGAMES_RUNTIME_ASSET_DIR=<absolute-prepared-runtime-directory>
-cmake --build build/app --parallel 2
-ctest --test-dir build/app --output-on-failure --timeout 180
+cmake --build .build/native-<platform>/books --parallel 2
+ctest --test-dir .build/native-<platform>/books --output-on-failure --timeout 180
 python3 scripts/check-style.py
 ```
 
-On Linux, also install GN, Ninja, X11/Xcursor and ATK development packages. macOS and Linux build the toolkit's pinned CPU Skia archive (`gui_forms/third_party/build_skia_cpu.sh` or `build_skia_cpu_linux.sh`, which apply the same compiler, runtime and minimum) and pass `GUI_FORMS_SKIA_PREBUILT=ON` and `GUI_FORMS_SKIA_OUT` to the complete application configure. See the workflow for the exact commands.
+On Windows add the options `.github/actions/windows-own-runtime` names (`-DCMAKE_TOOLCHAIN_FILE=<checkout of the resolved GUI.Forms>/cmake/llvm-windows-msvc.cmake` and the `tools/toolkit_configure.py toolchain` options). On Linux, also install the X11, Xcursor and ATK development packages (`harness.toml`'s `[linux_packages.consumer]`).
 
 Packaging scripts stage into a new output directory and refuse to overwrite an existing application folder:
 
 ```sh
-python tools/package_windows.py --build build/app --toolkit <gui-forms-sdk-prefix> --runtime-dir <mingw64-bin> --installer
-python3 tools/package_macos.py --build build/app --toolkit <gui-forms-sdk-prefix> --runtime <macos-14-llvm-runtime>
-python3 tools/package_linux.py --build build/app --toolkit <gui-forms-sdk-prefix>
+python tools/package_windows.py --build <build> --toolkit .sdk/gui-forms-sdk --runtime-dir .sdk/gui-forms-sdk/bin --installer
+python3 tools/package_macos.py --build <build> --toolkit .sdk/gui-forms-sdk --runtime "$BOOKS_LLVM_RUNTIME"
+python3 tools/package_linux.py --build <build> --toolkit .sdk/gui-forms-sdk
 ```
 
-`--toolkit` is an installed GUI.Forms SDK prefix (the lockstep prefix, or `cmake --install <build>/toolkit --prefix <dir>` after a source build): the scripts read GUI.Forms' notices from `share/licenses/GUIForms` and its fonts from `share/GUIForms/fonts`. `--source-revision <commit>` records the packaged commit in package-manifest.json; without it the scripts ask git for this checkout's HEAD.
+`--toolkit` is the GUI.Forms SDK the build linked: the scripts read GUI.Forms' notices from `share/licenses/GUIForms` and its fonts from `share/GUIForms/fonts`, and record the resolved GUI.Forms commit (`.ci/gui_forms-resolved.json`) in package-manifest.json. `--source-revision <commit>` records the packaged commit in package-manifest.json; without it the scripts ask git for this checkout's HEAD.
 
 Windows installer creation requires NSIS. Linux packaging requires patchelf and Debian packaging tools; its DEB records the actual shared-library dependencies. The Windows and macOS scripts copy and validate the native dependency closure. All packages include the library's parts, toolkit fonts, the library's fonts, dependency notices and a resource manifest.
 
