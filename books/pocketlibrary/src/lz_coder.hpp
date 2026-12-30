@@ -20,8 +20,16 @@ inline constexpr int lz_format = 3;
 // per byte); more is smaller and slower to encode, never slower to decode.
 void lz_encode(std::span<const std::uint8_t> text, std::vector<std::uint8_t>& out, int effort = 48);
 
+// The longest text `code_size` bytes of code can hold: a constant of the format. The most
+// likely decision costs no less than log2(2048/2017) bits (the probabilities stop 31 from
+// either end), the longest repeat is 273 bytes for 14 decisions, and the decoder reads at most
+// nine bytes past the code (five to start, four of overrun): under 1024 bytes a bit, so
+// 8192 a byte. A stated length past it is refused before any output is made.
+[[nodiscard]] std::size_t lz_greatest_length(std::size_t code_size);
+
 // Decodes `length` bytes of `code` into `out` (replaced). False, with `out` cleared,
-// when the code is damaged: it runs out, or a distance points before the text.
+// when the code is damaged: it runs out, or a distance points before the text, or `length`
+// is more than the code can hold (lz_greatest_length).
 [[nodiscard]] bool lz_decode(std::span<const std::uint8_t> code, std::size_t length,
                              std::vector<std::uint8_t>& out);
 

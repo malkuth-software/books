@@ -25,9 +25,18 @@ class Printer {
     [[nodiscard]] page::FontSet& fonts() {
         return *fonts_;
     }
+    // The book's typesetter: its sizes are layout units, the same at every window size.
     [[nodiscard]] page::Typesetter& typesetter() {
         return *typesetter_;
     }
+    // The shelf's lettering (spines, labels, notes, the help card), sized from device pixels:
+    // its cache, like the rasterizer's glyphs, holds one device size.
+    [[nodiscard]] page::Typesetter& shelf_typesetter() {
+        return *shelf_typesetter_;
+    }
+    // The view's device size. Another size ends the life of every glyph and shelf run cached
+    // for the last one: the caches hold the sizes now shown, not every size ever asked for.
+    void set_device_size(int width, int height);
     [[nodiscard]] page::PageRasterizer& rasterizer() {
         return *rasterizer_;
     }
@@ -37,7 +46,10 @@ class Printer {
     std::vector<std::vector<std::uint8_t>> bytes_;
     std::unique_ptr<page::FontSet> fonts_;
     std::unique_ptr<page::Typesetter> typesetter_;
+    std::unique_ptr<page::Typesetter> shelf_typesetter_;
     std::unique_ptr<page::PageRasterizer> rasterizer_;
+    int device_width_ = 0;
+    int device_height_ = 0;
     bool tried_ = false;
     bool ready_ = false;
 };

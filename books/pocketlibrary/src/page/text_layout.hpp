@@ -181,6 +181,9 @@ class Typesetter final {
     // valid until the next call that shapes.
     [[nodiscard]] const ShapedRun& shaped(const TextStyle& style, std::string_view utf8, bool right_to_left);
     [[nodiscard]] LayoutUnit space_advance(const TextStyle& style) const;
+    // Drops every shaped run: for a typesetter whose sizes follow the device (the shelf's
+    // lettering), when the device size changes.
+    void clear_cache();
 
     [[nodiscard]] const TypesetterCounters& counters() const noexcept {
         return counters_;

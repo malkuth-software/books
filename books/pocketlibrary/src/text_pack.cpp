@@ -245,22 +245,40 @@ bool load_tables(std::string_view bytes, PackTables& tables) {
     const std::size_t line_end = bytes.find('\n', at);
     if (line_end == std::string_view::npos)
         return false;
-    long numbers[5] = {0, 0, 0, 0, 0};
+    // The counts are bounded as they are read, in the type that carries them: the characters
+    // and the three shares are counts of byte codes (at most 128 each), and the words at most
+    // what those shares can name. A digit that would pass its bound is refused.
+    constexpr std::uint32_t most_codes = 128;
+    constexpr std::uint32_t most_words = most_codes * 65536;
+    const std::uint32_t bounds[5] = {most_codes, most_words, most_codes, most_codes, most_codes};
+    std::uint32_t numbers[5] = {0, 0, 0, 0, 0};
     int which = 0;
-    for (std::size_t i = at; i < line_end && which < 5; ++i) {
-        if (bytes[i] == ' ')
+    for (std::size_t i = at; i < line_end; ++i) {
+        if (bytes[i] == ' ') {
             ++which;
-        else if (bytes[i] >= '0' && bytes[i] <= '9')
-            numbers[which] = numbers[which] * 10 + (bytes[i] - '0');
-        else
+            if (which >= 5)
+                return false;
+        } else if (bytes[i] >= '0' && bytes[i] <= '9') {
+            const std::uint32_t digit = static_cast<std::uint32_t>(bytes[i] - '0');
+            const std::uint32_t bound = bounds[which];
+            if (numbers[which] > (bound - digit) / 10)
+                return false;
+            numbers[which] = numbers[which] * 10 + digit;
+        } else {
             return false;
+        }
     }
     at = line_end + 1;
+    const std::uint64_t named = std::uint64_t{numbers[2]} + std::uint64_t{numbers[3]} * 256 +
+                                std::uint64_t{numbers[4]} * 65536;
+    if (numbers[1] > named)
+        return false;
     PackTables made;
     made.single_words = static_cast<int>(numbers[2]);
     made.double_prefixes = static_cast<int>(numbers[3]);
     made.triple_prefixes = static_cast<int>(numbers[4]);
-    for (long n = 0; n < numbers[0] + numbers[1]; ++n) {
+    const std::uint32_t lines = numbers[0] + numbers[1];
+    for (std::uint32_t n = 0; n < lines; ++n) {
         const std::size_t end = bytes.find('\n', at);
         if (end == std::string_view::npos)
             return false;
@@ -275,8 +293,8 @@ bool load_tables(std::string_view bytes, PackTables& tables) {
             made.words.push_back(std::string(line));
         }
     }
-    const int used = static_cast<int>(made.characters.size()) + made.single_words + made.double_prefixes + made.triple_prefixes;
-    if (used > 128 || made.single_words < 0 || made.double_prefixes < 0 || made.triple_prefixes < 0)
+    const std::uint32_t used = numbers[0] + numbers[2] + numbers[3] + numbers[4];   // each at most 128
+    if (used > most_codes)
         return false;
     tables = std::move(made);
     return true;
@@ -296,6 +314,8 @@ TextPacker::TextPacker(PackTables chosen) : tables_(std::move(chosen)) {
         spellings_.push_back(' ');
     }
     spelling_at_.push_back(static_cast<std::uint32_t>(spellings_.size()));
+    for (const std::string& word : tables.words)
+        widest_ = std::max(widest_, word.size() + 1);
     const int word_base = first_code + static_cast<int>(tables.characters.size());
     for (std::size_t i = 0; i < tables.characters.size(); ++i)
         character_index_[tables.characters[i]] = static_cast<int>(i);
@@ -463,14 +483,23 @@ bool TextPacker::pack(std::string_view records, std::string& out) const {
 // to length at the end.
 class TextPacker::Output {
   public:
-    explicit Output(std::string& text) : text_(text) {
-        text_.resize(std::max<std::size_t>(text_.capacity(), 4096));
+    // `limit` is the length the text must have: the text never grows far past it. A write that
+    // would pass it marks the output over, and the unpacking loops end on that.
+    Output(std::string& text, std::size_t limit) : text_(text), limit_(limit) {
+        text_.resize(std::max<std::size_t>(text_.capacity(), std::min<std::size_t>(4096, limit_ + 1)));
     }
     // Room for `count` bytes at the cursor.
     char* room(std::size_t count) {
-        if (used_ + count > text_.size())
-            text_.resize(std::max(text_.size() * 2, used_ + count));
+        if (used_ + count > limit_)
+            over_ = true;
+        if (used_ + count > text_.size()) {
+            const std::size_t doubled = std::min(text_.size() * 2, std::max(limit_, used_ + count));
+            text_.resize(std::max(doubled, used_ + count));
+        }
         return text_.data() + used_;
+    }
+    [[nodiscard]] bool over() const {
+        return over_;
     }
     void advance(std::size_t count) {
         used_ += count;
@@ -489,8 +518,17 @@ class TextPacker::Output {
 
   private:
     std::string& text_;
+    std::size_t limit_;
     std::size_t used_ = 0;
+    bool over_ = false;
 };
+
+std::size_t TextPacker::greatest_unpacked(std::size_t packed_size) const {
+    // A packed byte makes at most one word and its space, or a record's few bytes of markup
+    // (a style or span name, a verse number): `widest_` covers both.
+    const std::size_t most = std::numeric_limits<std::size_t>::max() / widest_ - 1;
+    return (std::min(packed_size, most) + 1) * widest_;
+}
 
 bool TextPacker::unpack_text(std::string_view packed, std::size_t& at, Output& out) const {
     const PackTables& tables = tables_;
@@ -499,11 +537,11 @@ bool TextPacker::unpack_text(std::string_view packed, std::size_t& at, Output& o
     const int double_base = word_base + tables.single_words;
     const int triple_base = double_base + tables.double_prefixes;
     const int code_end = triple_base + tables.triple_prefixes;
-    const long word_count = static_cast<long>(tables.words.size());
+    const std::size_t word_count = tables.words.size();
     const std::uint8_t* const bytes = reinterpret_cast<const std::uint8_t*>(packed.data());
     const std::size_t size = packed.size();
     out.put("T\t");
-    while (at < size) {
+    while (at < size && !out.over()) {
         const std::uint8_t b = bytes[at];
         if (b >= 0x20 && b < escape) {
             out.put(static_cast<char>(b));
@@ -539,20 +577,22 @@ bool TextPacker::unpack_text(std::string_view packed, std::size_t& at, Output& o
             ++at;
             continue;
         }
-        long index = 0;
+        // Unsigned throughout: every term is a count of at most 128 codes (load_tables) or a byte.
+        std::size_t index = 0;
         if (code < double_base) {
-            index = code - word_base;
+            index = static_cast<std::size_t>(code - word_base);
             at += 1;
         } else if (code < triple_base) {
             if (at + 1 >= size)
                 return false;
-            index = tables.single_words + static_cast<long>(code - double_base) * 256 + bytes[at + 1];
+            index = static_cast<std::size_t>(tables.single_words) + static_cast<std::size_t>(code - double_base) * 256 +
+                    bytes[at + 1];
             at += 2;
         } else if (code < code_end) {
             if (at + 2 >= size)
                 return false;
-            index = tables.single_words + static_cast<long>(tables.double_prefixes) * 256 +
-                    static_cast<long>(code - triple_base) * 65536 + static_cast<long>(bytes[at + 1]) * 256 +
+            index = static_cast<std::size_t>(tables.single_words) + static_cast<std::size_t>(tables.double_prefixes) * 256 +
+                    static_cast<std::size_t>(code - triple_base) * 65536 + static_cast<std::size_t>(bytes[at + 1]) * 256 +
                     bytes[at + 2];
             at += 3;
         } else {
@@ -582,12 +622,12 @@ bool TextPacker::unpack_text(std::string_view packed, std::size_t& at, Output& o
     return true;
 }
 
-bool TextPacker::unpack(std::string_view packed, std::string& text) const {
+bool TextPacker::unpack(std::string_view packed, std::string& text, std::size_t length) const {
     text.clear();
-    Output out(text);
+    Output out(text, length);
     std::string last_verse, last_chapter;
     std::size_t at = 0;
-    while (at < packed.size()) {
+    while (at < packed.size() && !out.over()) {
         const std::uint8_t b = static_cast<std::uint8_t>(packed[at]);
         if (b >= 0x20 || b == capitalized || b == all_capitals) {
             if (!unpack_text(packed, at, out)) {
@@ -679,6 +719,10 @@ bool TextPacker::unpack(std::string_view packed, std::string& text) const {
                 return false;
             }
         }
+    }
+    if (out.over()) {
+        text.clear();
+        return false;
     }
     out.finish();
     return true;
