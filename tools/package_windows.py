@@ -15,7 +15,7 @@ SYSTEM = {"kernel32.dll", "user32.dll", "gdi32.dll", "advapi32.dll", "comdlg32.d
           "secur32.dll", "rpcrt4.dll", "setupapi.dll", "winspool.drv", "winmm.dll",
           "crypt32.dll", "normaliz.dll", "uxtheme.dll", "msimg32.dll", "shcore.dll",
           "dbghelp.dll", "psapi.dll", "userenv.dll", "iphlpapi.dll",
-          "uiautomationcore.dll"}
+          "uiautomationcore.dll", "avrt.dll"}
 
 
 # The Windows targets (owner, 2026-12-05): x86_64- and aarch64-pc-windows-msvc,
