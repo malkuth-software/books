@@ -38,7 +38,7 @@ public:
 private:
     // Destruction is reverse declaration order: broker, session, bank, service.
     gui_forms::TextMaskService service_{};
-    gui_forms::EncodedFontLease fonts_{};
+    gui_forms::TextMaskFontBank fonts_{};
     std::unique_ptr<gui_forms::TextMaskSession> session_{};
     std::unique_ptr<TextRequests> requests_{};
     bool ready_{false};

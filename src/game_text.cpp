@@ -37,7 +37,7 @@ GameText::GameText(const std::filesystem::path& directory, const std::string& fa
     const std::array<std::string, 6> names{family + "-Regular.ttf", family + "-Bold.ttf",
         "Cousine-Regular.ttf", "Cousine-Bold.ttf", "Carlito-Regular.ttf", "Carlito-Bold.ttf"};
     std::array<std::vector<std::byte>, 6> bytes{};
-    std::array<gui_forms::PreparedFontSource, 6> sources{};
+    std::array<gui_forms::TextMaskFontSource, 6> sources{};
     for (std::size_t index = 0; index < names.size(); ++index) {
         bytes[index] = read_font(directory / names[index]);
         sources[index].encoded = bytes[index];
