@@ -9,10 +9,10 @@ leaves out GUI.Forms, the shell and every test that reads the library data
 or runtime assets. It builds what remains with clang (and ccache when
 present) and runs its tests: dogfood, paper_engine and pocketlibrary_library.
 It needs only CMake, Ninja, Python and the LLVM 23.1.7 toolchain the
-bootstrap restores. The harness toolchain file is used when the harness is
-checked out at template_harness/; on macOS only when the LLVM runtime prefix
-it needs is named (BOOKS_LLVM_RUNTIME, HARNESS_LLVM_RUNTIME or
-GUI_FORMS_LLVM_RUNTIME).
+bootstrap restores. The harness toolchain file is used when the devkit
+harness is checked out at .devkit/ (harness.lock) or named by DEVKIT_HARNESS;
+on macOS only when the LLVM runtime prefix it needs is named
+(BOOKS_LLVM_RUNTIME, HARNESS_LLVM_RUNTIME or GUI_FORMS_LLVM_RUNTIME).
 
 Exits nonzero when the configure, the build or a test fails; the build tree
 is left in place for inspection.
@@ -25,7 +25,8 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLCHAIN_FILE = ROOT / "template_harness" / "harness" / "cmake" / "llvm.cmake"
+HARNESS = Path(os.environ.get("DEVKIT_HARNESS") or ROOT / ".devkit" / "harness" / "harness")
+TOOLCHAIN_FILE = HARNESS / "cmake" / "llvm.cmake"
 RUNTIME_VARIABLES = ("BOOKS_LLVM_RUNTIME", "HARNESS_LLVM_RUNTIME", "GUI_FORMS_LLVM_RUNTIME")
 
 

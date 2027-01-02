@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import plistlib
 import re
@@ -9,8 +10,9 @@ import shutil
 import subprocess
 from package_common import ROOT, copy_resources, project_version, write_manifest
 
-# The harness at the commit harness.lock pins (CI checks it out at template_harness/).
-HARNESS = ROOT / "template_harness" / "harness"
+# The devkit harness's tools at the commit harness.lock pins (CI checks the devkit out at
+# .devkit/ and names the directory DEVKIT_HARNESS).
+HARNESS = Path(os.environ.get("DEVKIT_HARNESS") or ROOT / ".devkit" / "harness" / "harness")
 
 
 def run(arguments):
@@ -43,7 +45,7 @@ def main():
     parser.add_argument("--toolkit", type=Path, required=True, help="installed GUI.Forms SDK prefix")
     # The packaged source commit; this checkout's HEAD through git when omitted.
     parser.add_argument("--source-revision", help="source commit recorded in package-manifest.json")
-    # GUI.Forms' LLVM 23 runtime built for macOS 14 (GUI_FORMS_LLVM_RUNTIME), whose
+    # The LLVM 23 runtime built for macOS 14 (BOOKS_LLVM_RUNTIME), whose
     # libc++, libc++abi and libunwind ship inside the app.
     parser.add_argument("--runtime", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=Path("dist"))

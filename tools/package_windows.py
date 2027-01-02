@@ -15,7 +15,7 @@ SYSTEM = {"kernel32.dll", "user32.dll", "gdi32.dll", "advapi32.dll", "comdlg32.d
           "secur32.dll", "rpcrt4.dll", "setupapi.dll", "winspool.drv", "winmm.dll",
           "crypt32.dll", "normaliz.dll", "uxtheme.dll", "msimg32.dll", "shcore.dll",
           "dbghelp.dll", "psapi.dll", "userenv.dll", "iphlpapi.dll",
-          "uiautomationcore.dll"}
+          "uiautomationcore.dll", "avrt.dll"}
 
 
 # The Windows targets (owner, 2026-12-05): x86_64- and aarch64-pc-windows-msvc,
@@ -24,7 +24,7 @@ ARCHES = ("x64", "arm64")
 
 
 def default_arch():
-    """The target CI names (HARNESS_WINDOWS_ARCH, template_harness harness/windows_target.py), else x64."""
+    """The target CI names (HARNESS_WINDOWS_ARCH, the devkit harness's harness/windows_target.py), else x64."""
     named = os.environ.get("HARNESS_WINDOWS_ARCH", "").strip().lower()
     return named if named in ARCHES else "x64"
 

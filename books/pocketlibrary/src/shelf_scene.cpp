@@ -131,7 +131,7 @@ void letter_spine(Canvas& canvas, Printer& printer, const std::string& text, pag
     style.ink = page::Ink::gilt;
     if (capitals)
         style.tracking = style.em / 9;
-    page::Typesetter& setter = printer.typesetter();
+    page::Typesetter& setter = printer.shelf_typesetter();
     const page::ShapedRun& shaped = setter.shaped(style, text, false);
     const double width_pixels = static_cast<double>(shaped.advance) / to_units;
     double scale_down = 1;
@@ -280,7 +280,7 @@ void draw_label(Canvas& canvas, double scale, double x, double y, const std::str
     style.uppercase = true;
     style.tracking = style.em / 8;
     style.ink = page::Ink::body;
-    const page::ShapedRun& shaped = printer.typesetter().shaped(style, text, false);
+    const page::ShapedRun& shaped = printer.shelf_typesetter().shaped(style, text, false);
     const double text_points = static_cast<double>(shaped.advance) / units / scale;
     const int width = static_cast<int>(std::lround((text_points + 14) * scale));
     page::PageRect rect;
@@ -315,7 +315,7 @@ void draw_note(Canvas& canvas, double scale, double x, double y, const std::vect
     const double height_points = two ? 40 : 26;
     const int height = std::max(1, static_cast<int>(std::lround(height_points * scale)));
     const double units = 1.0e6 / static_cast<double>(height);
-    page::Typesetter& setter = printer.typesetter();
+    page::Typesetter& setter = printer.shelf_typesetter();
     page::TextStyle first;
     first.face = page::FaceId::literata_regular;
     first.em = static_cast<page::LayoutUnit>(first_em * scale * units);
@@ -616,7 +616,7 @@ void draw_help_card(Canvas& canvas, double scale, Printer& printer, const std::v
             frame.line_height = style.em * 140 / 100;
             frame.baseline = (frame.line_height - metrics.ascender - metrics.descender) / 2 + metrics.ascender;
             std::vector<page::LineBox> lines;
-            printer.typesetter().set_paragraph(input, frame, lines);
+            printer.shelf_typesetter().set_paragraph(input, frame, lines);
             for (const page::LineBox& line : lines) {
                 for (const page::PlacedRun& source : line.runs) {
                     page::PlacedRun run = source;

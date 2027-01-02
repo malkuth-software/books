@@ -6,6 +6,7 @@
 #include "lz_coder.hpp"
 #include "text_pack.hpp"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -106,6 +107,17 @@ void test_coder() {
     check(!pl::lz_decode(std::span<const std::uint8_t>(code.data(), code.size() / 3), text.size(), back) ||
               std::string(back.begin(), back.end()) != text,
           "a code cut short does not give the text back");
+    // Stated lengths, the class: a length a part states about itself is admitted against what
+    // its code can hold before any output is made, and running out of code ends the decode.
+    // The control is the true length above, which decodes.
+    check(pl::lz_greatest_length(code.size()) >= text.size(), "the true length is within what the code holds");
+    check(!pl::lz_decode(code, pl::lz_greatest_length(code.size()) + 1, back) && back.empty(),
+          "a length past what the code can hold is refused");
+    const std::uint8_t tiny[] = {0, 0, 0, 0, 0, 0, 0, 0};
+    check(!pl::lz_decode(std::span<const std::uint8_t>(tiny, sizeof tiny), 0xFFFFFFFFu, back) && back.empty(),
+          "eight bytes that state four gigabytes are refused");
+    check(!pl::lz_decode(std::span<const std::uint8_t>(tiny, sizeof tiny), pl::lz_greatest_length(sizeof tiny), back),
+          "a code that runs out ends the decode, on literals as on matches");
 }
 
 void test_digest() {
@@ -154,11 +166,24 @@ void test_packing() {
     pl::PackTables loaded;
     check(pl::load_tables(pl::save_tables(tables), loaded), "the tables load back");
     check(!pl::load_tables("nonsense", loaded), "damaged tables are refused");
+    // Counts, the class: a count the tables state is bounded as it is read. Counts that would
+    // wrap an int sum, or name more words than the shares can, are refused; the tables saved
+    // above (the control) loaded.
+    check(!pl::load_tables("pocket-library-pack 1\n0 0 2147483647 2147483647 100\n", loaded),
+          "counts that wrap their sum are refused");
+    check(!pl::load_tables("pocket-library-pack 1\n0 0 129 0 0\n", loaded), "a share past 128 codes is refused");
+    check(!pl::load_tables("pocket-library-pack 1\n0 5 1 0 0\na\nb\nc\nd\ne\n", loaded),
+          "more words than the shares name are refused");
     const pl::TextPacker packer(tables);
     for (const std::string_view book : books) {
         std::string packed, back;
         check(packer.pack(book, packed) && packer.unpack(packed, back) && back == book, "a book packs and comes back");
         check(packed.size() < book.size(), "and packs smaller");
+        // The stated length bounds the unpacking: the true length (control) unpacks, one less
+        // stops short and is refused, and the greatest length admits the true one.
+        check(packer.unpack(packed, back, book.size()) && back == book, "the book unpacks to its stated length");
+        check(!packer.unpack(packed, back, book.size() - 1) && back.empty(), "a shorter stated length is refused");
+        check(packer.greatest_unpacked(packed.size()) >= book.size(), "the true length is within the bound");
     }
     const std::string unseen = "B\tX\tX\tX\nC\t\nP\tp\nT\tZebra QUAGGA okapi \u00e2\u0084\u00a2 never seen.\n";
     std::string packed, back;

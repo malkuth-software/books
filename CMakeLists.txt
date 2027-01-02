@@ -28,14 +28,70 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
+# GUI.Forms comes prebuilt: devkit.toml pins it (major and floors), the devkit
+# harness (harness.lock, checked out at .devkit/) resolves the pin to one green
+# build and unpacks its SDK at .sdk/gui-forms-sdk, and nothing of GUI.Forms is
+# compiled here. The harness's DevkitBuildGuard.cmake puts that SDK first on the
+# package path, compiles through ccache with the environment the SDK was built
+# in, and stops a configure or build that would compile GUI.Forms from source or
+# miss the SDK, saying why; -DGUI_FORMS_DEVKIT_ALLOW_FULL_BUILD=ON builds anyway.
+# The portable core (GAMES_BUILD_APPLICATION=OFF) needs none of it.
+if(GAMES_BUILD_APPLICATION)
+  set(GUI_FORMS_DEVKIT_HARNESS_ROOT "" CACHE PATH
+      "The devkit's harness directory, holding harness/cmake/DevkitBuildGuard.cmake")
+  if(NOT GUI_FORMS_DEVKIT_HARNESS_ROOT)
+    foreach(candidate IN ITEMS "${CMAKE_CURRENT_SOURCE_DIR}/.devkit/harness"
+                               "${CMAKE_CURRENT_SOURCE_DIR}/../gui_forms_devkit/harness")
+      if(EXISTS "${candidate}/harness/cmake/DevkitBuildGuard.cmake")
+        set(GUI_FORMS_DEVKIT_HARNESS_ROOT "${candidate}" CACHE PATH
+            "The devkit's harness directory, holding harness/cmake/DevkitBuildGuard.cmake" FORCE)
+        break()
+      endif()
+    endforeach()
+  endif()
+  if(NOT EXISTS "${GUI_FORMS_DEVKIT_HARNESS_ROOT}/harness/cmake/DevkitBuildGuard.cmake")
+    message(FATAL_ERROR "No devkit harness: check gui_forms_devkit out at .devkit/ at the commit harness.lock "
+                        "pins, or set GUI_FORMS_DEVKIT_HARNESS_ROOT to a gui_forms_devkit's harness/ (docs/BUILDING.md)")
+  endif()
+  # Windows builds on STXlib's own runtime, as the SDK was built: GUI.Forms'
+  # cmake/llvm-windows-msvc.cmake with GUI_FORMS_MSVC_RUNTIME=OWN and its three
+  # locations (.github/actions/windows-own-runtime's cmake-options). Without OWN
+  # every executable fails on duplicate std::exception symbols; stop here instead.
+  if(CMAKE_CXX_COMPILER_TARGET MATCHES "windows-msvc" AND NOT GUI_FORMS_MSVC_RUNTIME STREQUAL "OWN")
+    message(FATAL_ERROR "Pocket Library builds for ${CMAKE_CXX_COMPILER_TARGET} on STXlib's own runtime, as the "
+                        "SDK was built: configure with -DGUI_FORMS_MSVC_RUNTIME=OWN and GUI_FORMS_OWN_RUNTIME_SOURCE, "
+                        "GUI_FORMS_OWN_RUNTIME_PREFIX and GUI_FORMS_LIBCXX_PREFIX (GUI.Forms' tools/own_runtime.py "
+                        "and tools/toolkit_configure.py toolchain)")
+  endif()
+  # The pin's version floor is what find_package's version means; the major bounds it.
+  file(READ "${CMAKE_CURRENT_SOURCE_DIR}/devkit.toml" games_devkit_pin)
+  if(NOT games_devkit_pin MATCHES "minimum = \"([0-9]+\\.[0-9]+\\.[0-9]+)\"")
+    message(FATAL_ERROR "devkit.toml names no [gui_forms] minimum")
+  endif()
+  set(GAMES_GUI_FORMS_MINIMUM "${CMAKE_MATCH_1}")
+  set(GUI_FORMS_DEVKIT_WORKSPACE "${CMAKE_CURRENT_SOURCE_DIR}" CACHE PATH
+      "The workspace root: it holds .sdk/gui-forms-sdk, .ccache and .ci")
+  include("${GUI_FORMS_DEVKIT_HARNESS_ROOT}/harness/cmake/DevkitBuildGuard.cmake")
+  gui_forms_devkit_use_sdk()
+  gui_forms_devkit_cache_launcher()
+  # Keep the SDK's headers ahead of any other GUI.Forms on the system.
+  set(CMAKE_NO_SYSTEM_FROM_IMPORTED ON)
+  # The SDK carries the text masks (GUI.Forms' CI builds them into every SDK)
+  # and finds STXlib beside itself (find_dependency(stxlib)), whose glyph engine
+  # (stxlib::algorithms) the page compositor sets type with. The loop transport
+  # is optional: an SDK built before GUI.Forms published every component lacks
+  # it, and src/pcm_player.* uses it only when the SDK defines
+  # GUI_FORMS_AUDIO_LOOP_TRANSPORT.
+  find_package(GUIForms ${GAMES_GUI_FORMS_MINIMUM} CONFIG REQUIRED
+    COMPONENTS Application Audio TextMasks OPTIONAL_COMPONENTS AudioLoopTransport)
+endif()
 # GUI.Forms on Linux builds against LLVM's libc++ 23 and libc++abi (cp33; owner, 2026-11-15),
-# and an application that links it must use the same C++ library: gui_forms/cmake/llvm.cmake
-# passes -stdlib=libc++. A tree that would compile against libstdc++ is refused here, as
-# GUI.Forms' own configure refuses it, rather than at the first link or library difference.
-# A shipped program also has no native library dependency (owner, 2026-11-15): the toolchain
-# links libc++, libc++abi and libunwind statically (-nostdlib++ and the archives last on every
-# C++ link line, GUI.Forms 39d2ea6b0), and a tree whose link line would take them shared is
-# refused too. tools/package_linux.py checks the result with readelf and ldd.
+# and an application that links it must use the same C++ library: the harness's
+# harness/cmake/llvm.cmake passes -stdlib=libc++. A tree that would compile against
+# libstdc++ is refused here rather than at the first link or library difference. A shipped
+# program also has no native library dependency (owner, 2026-11-15): the toolchain links
+# libc++, libc++abi and libunwind statically, and a tree whose link line would take them
+# shared is refused too. tools/package_linux.py checks the result with readelf and ldd.
 if(GAMES_BUILD_APPLICATION AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
   include(CheckCXXSourceCompiles)
   check_cxx_source_compiles([=[
@@ -45,62 +101,19 @@ if(GAMES_BUILD_APPLICATION AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
 #endif
 int main() { return 0; }
 ]=] GAMES_LINUX_LIBCXX_22)
-  # GUI.Forms' toolchain file reports a static libc++, libc++abi and libunwind
-  # (the harness's runtime, GUI_FORMS_LLVM_RUNTIME) as GUI_FORMS_STATIC_CXX_RUNTIME.
-  if(NOT GUI_FORMS_STATIC_CXX_RUNTIME)
+  # The harness's toolchain file reports a static libc++, libc++abi and libunwind
+  # (BOOKS_LLVM_RUNTIME, the runtime the SDK's build publishes) as
+  # HARNESS_STATIC_CXX_RUNTIME; GUI.Forms' own toolchain file as GUI_FORMS_STATIC_CXX_RUNTIME.
+  if(NOT HARNESS_STATIC_CXX_RUNTIME AND NOT GUI_FORMS_STATIC_CXX_RUNTIME)
     message(FATAL_ERROR "Pocket Library on Linux links libc++, libc++abi and libunwind statically: configure "
-                        "with gui_forms/cmake/llvm.cmake and GUI_FORMS_LLVM_RUNTIME naming the "
-                        "harness's static Linux runtime (template_harness/harness/build_linux_runtimes.py)")
+                        "with the devkit harness's harness/cmake/llvm.cmake and BOOKS_LLVM_RUNTIME naming the "
+                        "static Linux runtime (resolve_gui_forms.py fetch, then restore_local.py runtime)")
   endif()
   if(NOT GAMES_LINUX_LIBCXX_22)
     # Not cached as a failure: the next configure checks again.
     unset(GAMES_LINUX_LIBCXX_22 CACHE)
     message(FATAL_ERROR "Pocket Library on Linux builds against libc++ 23 and libc++abi, as GUI.Forms does: "
-                        "configure with gui_forms/cmake/llvm.cmake and install libc++-23-dev and "
-                        "libc++abi-23-dev")
-  endif()
-endif()
-if(GAMES_BUILD_APPLICATION AND GUIForms_DIR)
-  # An installed GUI.Forms built with every feature (tools/build_sdk.py
-  # --features all, as the local lockstep install is) replaces the source
-  # build: the text masks and the loop transport are its components. The page
-  # compositor sets type with STXlib's glyph engine (stxlib::algorithms), which
-  # the package finds beside itself (find_dependency(stxlib)); GUI.Forms has
-  # no FreeType or HarfBuzz since 2026-11-16.
-  find_package(GUIForms 1.0 CONFIG REQUIRED
-    COMPONENTS Application Audio AudioLoopTransport TextMasks)
-elseif(GAMES_BUILD_APPLICATION)
-  set(GAMES_TOOLKIT_SOURCE_DIR "" CACHE PATH "Reviewed GUI.Forms source for development application builds")
-  if(NOT EXISTS "${GAMES_TOOLKIT_SOURCE_DIR}/include/gui_forms/text_mask.hpp")
-    message(FATAL_ERROR "Set GAMES_TOOLKIT_SOURCE_DIR to the reviewed GUI.Forms source, or GUIForms_DIR to the package of a GUI.Forms installed with --features all; see docs/BUILDING.md.")
-  endif()
-  set(GUI_FORMS_BUILD_GALLERY OFF CACHE BOOL "" FORCE)
-  set(GUI_FORMS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-  set(GUI_FORMS_BUILD_AUDIO ON CACHE BOOL "" FORCE)
-  set(GUI_FORMS_BUILD_AUDIO_LOOP_TRANSPORT ON CACHE BOOL "" FORCE)
-  # GUI.Forms' own Vorbis decoder; forced so an older build folder cannot keep stb.
-  set(GUI_FORMS_AUDIO_VORBIS_BACKEND stx CACHE STRING "" FORCE)
-  set(GUI_FORMS_BUILD_TEXT_MASKS ON CACHE BOOL "" FORCE)
-  # controls/command-capsule.control is compiled at build time (gui_forms_add_control).
-  set(GUI_FORMS_BUILD_FORM_COMPILER ON CACHE BOOL "" FORCE)
-  # Every host draws with GUI.Forms' CPU Skia (built from the pinned stx); the Win32
-  # host requires it since stage SK3.
-  set(GUI_FORMS_ENABLE_SKIA ON CACHE BOOL "" FORCE)
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(GUI_FORMS_ENABLE_LINUX_HOST ON CACHE BOOL "" FORCE)
-  endif()
-  add_subdirectory("${GAMES_TOOLKIT_SOURCE_DIR}" toolkit EXCLUDE_FROM_ALL)
-  # gui_forms_add_theme reads GUI_FORMS_THEME_EMBED_SCRIPT, which the toolkit sets only in
-  # its own directory scope (and its module will not run twice), so it is set here too.
-  set(GUI_FORMS_THEME_EMBED_SCRIPT "${GAMES_TOOLKIT_SOURCE_DIR}/cmake/GUIFormsThemeEmbed.cmake")
-  set(GUIForms_FONT_DIR "${GAMES_TOOLKIT_SOURCE_DIR}/assets/fonts")
-  # The toolkit imports STXlib from its stx package in its own directory scope,
-  # where imported targets stay; the page compositor links stxlib::algorithms, so
-  # the same package is found again here, from the prefix the toolkit chose.
-  get_directory_property(GAMES_STX_PREFIX_DIR DIRECTORY "${GAMES_TOOLKIT_SOURCE_DIR}"
-    DEFINITION GUI_FORMS_STX_PREFIX_DIR)
-  if(NOT TARGET stxlib::algorithms)
-    find_package(stxlib CONFIG REQUIRED NO_DEFAULT_PATH PATHS "${GAMES_STX_PREFIX_DIR}")
+                        "configure with the devkit harness's harness/cmake/llvm.cmake and the pinned LLVM 23.1.7")
   endif()
 endif()
 add_library(game_paths src/runtime_paths.cpp src/game_data.cpp)
@@ -146,3 +159,7 @@ foreach(test_target IN LISTS all_targets)
     endif()
   endif()
 endforeach()
+# The build guard runs once every target exists, and again before every build.
+if(GAMES_BUILD_APPLICATION)
+  gui_forms_devkit_build_guard()
+endif()
