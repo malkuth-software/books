@@ -444,9 +444,10 @@ jobs:
           echo "DEVKIT_HARNESS=$PWD/.devkit/harness/harness" >> "$GITHUB_ENV"
       # Every linked Mach-O must list each function offset once in its
       # __unwind_info (harness/harness/check_unwind_unique.py,
-      # harness/docs/patched-linker.md).
+      # harness/docs/patched-linker.md). Nothing is compiled here, so the
+      # reader is Xcode's objdump (LLVM's).
       - name: Check the macOS unwind tables
-        run: python -B "$DEVKIT_HARNESS/check_unwind_unique.py" "$BUILD_DIR"
+        run: python -B "$DEVKIT_HARNESS/check_unwind_unique.py" --objdump "$(xcrun --find objdump)" "$BUILD_DIR"
       - name: Package macOS application and installer
         run: >-
           python3 tools/package_macos.py --build "$BUILD_DIR" --toolkit "$PWD/.sdk/gui-forms-sdk"
